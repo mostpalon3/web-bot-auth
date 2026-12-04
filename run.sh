@@ -47,6 +47,7 @@ cmd_check() {
   "$PY" tests/test_rfc9421_vectors.py
   "$PY" tests/test_directory.py
   "$PY" tests/test_wba_profile.py
+  "$PY" tests/test_traffic.py
   "$PY" validate.py
 }
 
@@ -54,6 +55,12 @@ cmd_ui() {
   [ -x "$PY" ] || cmd_setup
   step "Starting the local demo app"
   "$PY" -m ui.server "$@"
+}
+
+cmd_traffic() {
+  [ -x "$PY" ] || cmd_setup
+  step "Synthetic traffic against the reference verifier (loopback only)"
+  "$PY" -m testbed.traffic "$@"
 }
 
 cmd_reproduce() {
@@ -143,6 +150,10 @@ Web Bot Auth — From Signatures to Enforcement
   ./run.sh reproduce       recompute every published figure from results/
   ./run.sh analyze         per-experiment analysis of the committed data
   ./run.sh ui              local demo app at http://127.0.0.1:8765 (offline)
+  ./run.sh traffic [opts]  thousands of labelled fake requests through the
+                           reference verifier on 127.0.0.1; scores each one
+                           (--requests, --concurrency, --mix, --rate, --lax;
+                            --help for all)
   ./run.sh help            this message
 
   ./run.sh measure <experiment> --contact <email> --info-url <https url>
@@ -151,7 +162,8 @@ Web Bot Auth — From Signatures to Enforcement
                            experiments: census | e1 | e4 | e7 | e11
                            (e11 also needs --agent <your Worker URL>)
 
-Nothing except `measure` touches the network; `ui` binds to loopback only.
+Nothing except `measure` touches the network; `ui` and `traffic` bind to
+loopback only.
 USAGE
 }
 
@@ -162,6 +174,7 @@ case "${1:-all}" in
   reproduce)  cmd_reproduce ;;
   analyze)    cmd_analyze ;;
   ui)         shift; cmd_ui "$@" ;;
+  traffic)    shift; cmd_traffic "$@" ;;
   measure)    shift; cmd_measure "$@" ;;
   help|-h|--help) cmd_help ;;
   *) die "unknown command: $1  (try ./run.sh help)" ;;

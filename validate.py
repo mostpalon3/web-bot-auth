@@ -136,6 +136,8 @@ def main() -> int:
              "directory and agent-card parsing"),
             ("tests/test_wba_profile.py",
              "signer and verifier reproduce draft-01 E.2.1"),
+            ("tests/test_traffic.py",
+             "verifier holds under synthetic load; lax control caught"),
         ):
             rc = subprocess.run([sys.executable, script],
                                 capture_output=True, text=True)

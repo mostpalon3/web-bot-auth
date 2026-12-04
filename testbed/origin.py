@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -81,7 +82,11 @@ class Verifier:
         if keys is None:
             keys = document.get("jwks", {}).get("keys", [])
         self.keys = {thumbprint_of_jwk(k): jwk_to_public(k) for k in keys}
-        self.seen_nonces: set = set()
+        # nonce -> the time after which a request carrying it fails the
+        # expiry check anyway, so the entry can be forgotten.
+        self.seen_nonces: dict = {}
+        self._nonce_lock = threading.Lock()
+        self._next_prune = 0
         self.lax = lax
 
     def check(self, method: str, url: str, headers: dict) -> str:
@@ -92,6 +97,12 @@ class Verifier:
 
         parsed = parse_signature_input(sig_input)
         label, components, params = parsed.label, parsed.components, parsed.params
+
+        # -- parameter types: RFC 9421 s2.3 makes created and expires Integers.
+        # Checked first, because every comparison below assumes it.
+        for name in ("created", "expires"):
+            if name in params and type(params[name]) is not int:
+                raise Rejected("malformed_signature_input")
 
         # -- profile scoping
         if not self.lax and params.get("tag") != "web-bot-auth":
@@ -116,7 +127,8 @@ class Verifier:
             if expires - created > MAX_LIFETIME:
                 raise Rejected("lifetime_too_long")
 
-        # -- nonce uniqueness: draft s5.3 makes this the origin's job
+        # -- nonce uniqueness: draft s5.3 makes this the origin's job. This is
+        # only the cheap early exit; the decision is made atomically below.
         nonce = params.get("nonce")
         if not nonce:
             raise Rejected("nonce_absent")
@@ -154,6 +166,8 @@ class Verifier:
             base = signature_base(request, rebuilt, raw_params=parsed.raw_params)
         except KeyError:
             raise Rejected("covered_component_missing")
+        except ValueError:
+            raise Rejected("unsupported_component")
 
         raw = signature_value(sig, label)
         if raw is None:
@@ -162,8 +176,28 @@ class Verifier:
         if not verify(pub, raw, base):
             raise Rejected("bad_signature")
 
-        self.seen_nonces.add(nonce)
+        self._record_nonce(nonce, expires if expires is not None else created + MAX_LIFETIME, now)
         return nonce
+
+    def _record_nonce(self, nonce, until: int, now: int) -> None:
+        """Check and record the nonce as one step.
+
+        Checking early and recording late, as separate steps, lets two copies
+        of one request arriving together both pass the check before either is
+        recorded: under synthetic load (testbed/traffic.py) that accepted the
+        same signed request up to six times. The lock makes the decision
+        atomic. Entries are dropped once their signature has expired, since a
+        replay after that is rejected as expired, which keeps the cache
+        bounded by request rate times signature lifetime.
+        """
+        with self._nonce_lock:
+            if not self.lax and nonce in self.seen_nonces:
+                raise Rejected("nonce_replayed")
+            self.seen_nonces[nonce] = until
+            if now >= self._next_prune:
+                self._next_prune = now + 1
+                for n in [n for n, t in self.seen_nonces.items() if t <= now]:
+                    del self.seen_nonces[n]
 
 
 class Handler(BaseHTTPRequestHandler):

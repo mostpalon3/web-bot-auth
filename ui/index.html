@@ -59,10 +59,11 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; }
 
 .banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 8px; background: var(--good-soft); color: var(--good); font-weight: 500; }
 .banner.bad { background: var(--bad-soft); color: var(--bad); }
+.banner[hidden] { display: none; }
 .banner a { color: inherit; }
 
 .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px; display: grid; gap: 10px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px; display: grid; gap: 10px; min-width: 0; align-content: start; }
 .panel h3 { margin: 0; font-size: .95rem; }
 .panel h3 span { font: 500 .74rem var(--mono); color: var(--ink); margin-right: 8px; }
 .row { display: grid; grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr) 3.8rem; gap: 10px; align-items: center; }
@@ -122,10 +123,42 @@ pre.base { margin: 0; background: var(--code); padding: 12px; border-radius: 6px
 .summary b.bad { color: var(--bad); }
 .summary b.ok { color: var(--good); }
 
+/* traffic */
+.tctl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.stats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stat .n.sm { font-size: 1.7rem; }
+.stat .n.sm span { font-size: 1.05rem; }
+.stat.good .n { color: var(--good); }
+.stat.bad .n { color: var(--bad); }
+.progress { height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+.progress div { height: 100%; width: 0; background: var(--ink); transition: width .3s; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: .84rem; color: var(--muted); margin: 0 0 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.chart { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 12px 4px; }
+.chart svg { display: block; width: 100%; }
+.chart .grid { stroke: var(--rule); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font: 11px var(--mono); }
+.chart .hl { fill: var(--code); }
+.s-acc { fill: var(--good); } .s-rej { fill: var(--bar); } .s-bad { fill: var(--bad); }
+i.s-acc { background: var(--good); } i.s-rej { background: var(--bar); } i.s-bad { background: var(--bad); }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); padding: 8px 10px; border-radius: 6px; font-size: .8rem; line-height: 1.5; white-space: nowrap; z-index: 2; }
+.tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+#t-outcomes { display: grid; gap: 7px; }
+.row.wide { grid-template-columns: minmax(0, 15.5rem) minmax(0, 1fr) 4.6rem; }
+.fill.good { background: var(--good); }
+tr.grp td { background: var(--bg); font: 600 .74rem var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding-block: 7px; }
+.variants { margin: 4px 0 0; padding: 0; list-style: none; font: .74rem/1.6 var(--mono); color: var(--muted); }
+.bignums { display: flex; gap: 22px; flex-wrap: wrap; }
+.bignums div { display: grid; }
+.bignums b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.bignums span { font-size: .8rem; color: var(--muted); }
+
 footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
 
 @media (max-width: 820px) {
   .stats, .panels, .lab { grid-template-columns: minmax(0, 1fr); }
+  .stats.four, .tctl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row.wide { grid-template-columns: minmax(0, 1fr) 4.6rem; }
   .row { grid-template-columns: minmax(0, 1fr) 3.6rem; gap: 4px 10px; }
   .row .l { grid-column: 1 / -1; }
   .check-head { grid-template-columns: minmax(0, 1fr) auto; }
@@ -145,6 +178,7 @@ footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
       <a href="#checks">Checks</a>
       <a href="#lab">Signature lab</a>
       <a href="#conformance">Conformance</a>
+      <a href="#traffic">Traffic</a>
     </nav>
   </div>
 </header>
@@ -246,6 +280,107 @@ footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
   </div>
 </section>
 
+<section id="view-traffic" class="stack" hidden>
+  <div>
+    <h1>Synthetic traffic</h1>
+    <p class="lede">Thousands of fake requests, each labelled with the outcome the specification requires: browsers, unsigned scrapers, registered agents, misconfigured agents, impostors, tampering in transit, replays, simultaneous replay bursts and malformed headers. They go to the reference verifier on a local port, and every response is scored.</p>
+  </div>
+  <div class="card">
+    <div class="tctl">
+      <label for="t-mix">Traffic mix
+        <select id="t-mix">
+          <option value="realistic">Realistic origin</option>
+          <option value="attack">Under attack</option>
+          <option value="uniform">Every kind equally</option>
+        </select>
+      </label>
+      <label for="t-req">Requests
+        <select id="t-req">
+          <option value="1000">1,000</option>
+          <option value="10000" selected>10,000</option>
+          <option value="50000">50,000</option>
+          <option value="100000">100,000</option>
+        </select>
+      </label>
+      <label for="t-rate">Rate
+        <select id="t-rate">
+          <option value="200">200 per second</option>
+          <option value="500" selected>500 per second</option>
+          <option value="1000">1,000 per second</option>
+          <option value="0">As fast as possible</option>
+        </select>
+      </label>
+      <label for="t-conc">Concurrent clients
+        <select id="t-conc">
+          <option>4</option>
+          <option selected>16</option>
+          <option>32</option>
+          <option>64</option>
+        </select>
+      </label>
+      <label for="t-transport">Transport
+        <select id="t-transport">
+          <option value="http">HTTP on 127.0.0.1</option>
+          <option value="inproc">In process (fastest)</option>
+        </select>
+      </label>
+    </div>
+    <p class="hint" id="t-mixnote" style="margin:0"></p>
+    <div class="btns">
+      <div class="seg" role="group" aria-label="Verifier">
+        <button id="t-strict" aria-pressed="true">Strict verifier</button>
+        <button id="t-lax" aria-pressed="false">Lax verifier</button>
+      </div>
+      <button class="btn primary" id="t-start">Start traffic</button>
+      <button class="btn" id="t-stop" disabled>Stop</button>
+      <span class="muted small" id="t-note"></span>
+    </div>
+  </div>
+
+  <div class="banner" id="t-banner" hidden></div>
+
+  <div class="stats four">
+    <div class="stat"><div class="n sm" id="t-done">—</div><p>Requests sent and scored</p><div class="progress"><div id="t-prog"></div></div></div>
+    <div class="stat"><div class="n sm" id="t-rps">—</div><p id="t-rps-note">Requests per second</p></div>
+    <div class="stat"><div class="n sm" id="t-lat">—</div><p id="t-lat-note">Latency, 95th percentile</p></div>
+    <div class="stat" id="t-correct-box"><div class="n sm" id="t-correct">—</div><p id="t-correct-note">Got the required outcome</p></div>
+  </div>
+
+  <div>
+    <h2>Requests per second</h2>
+    <div class="legend" aria-hidden="true">
+      <span><i class="s-acc"></i>Accepted, as required</span>
+      <span><i class="s-rej"></i>Rejected, as required</span>
+      <span><i class="s-bad"></i>Wrong outcome or no answer</span>
+    </div>
+    <div class="chart" id="t-chart"><svg role="img" aria-label="Requests per second, stacked by whether the verifier gave the required outcome"></svg><div class="tip" id="t-tip" hidden></div></div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <h3>Replay bursts</h3>
+      <p class="muted small" style="margin:0">One signed request sent several times at the same instant. A correct verifier accepts exactly one copy and rejects the rest as replays.</p>
+      <div class="bignums" id="t-bursts"><div><b>—</b><span>bursts sent</span></div></div>
+    </div>
+    <div class="panel">
+      <h3>What the verifier answered</h3>
+      <div id="t-outcomes"><span class="muted small">No requests yet.</span></div>
+    </div>
+  </div>
+
+  <div>
+    <h2>By kind of traffic</h2>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Traffic</th><th>Required outcome</th><th class="num">Requests</th><th>Verifier said</th><th>Result</th></tr></thead>
+        <tbody id="t-rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="t-extra"></div>
+</section>
+
 </main>
 <footer class="wrap">Sumit Sagar · Tanishka Sharma · Gautam Bajaj · Netaji Subhas University of Technology. Local demo; the key used here is generated at start-up and never saved.</footer>
 
@@ -263,7 +398,7 @@ async function api(path, body) {
 }
 
 /* ── routing ─────────────────────────────────────────── */
-const VIEWS = ["results", "checks", "lab", "conformance"];
+const VIEWS = ["results", "checks", "lab", "conformance", "traffic"];
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "results";
   for (const name of VIEWS) $("view-" + name).hidden = name !== v;
@@ -272,6 +407,7 @@ function route() {
     else a.removeAttribute("aria-current");
   });
   if (v === "conformance" && !$("m-rows").children.length) runMatrix();
+  if (v === "traffic") tPoll();
 }
 window.addEventListener("hashchange", route);
 
@@ -328,7 +464,7 @@ async function loadResults() {
 
 /* ── checks ──────────────────────────────────────────── */
 const CHECKS = [
-  ["tests", "Unit tests", "RFC 9421 test vector, draft-01 test vector, directory parsing."],
+  ["tests", "Unit tests", "RFC 9421 and draft-01 test vectors, directory parsing, the verifier under synthetic load."],
   ["validate", "Validate the instrument", "Positive and negative controls against local reference origins."],
   ["reproduce", "Reproduce every figure", "Recompute each published number from results/ and compare."],
   ["verify_e1", "Verify the E1 headline", "7,267 matched pairs and the exact McNemar test."],
@@ -474,6 +610,203 @@ async function runMatrix() {
     return `<tr><td><span class="mono" title="${esc(x.rationale)}">${esc(x.case)}</span></td><td class="mono muted">${esc(x.requirement)}</td><td>${esc(x.expectation)}</td><td>${said}</td><td><span class="chip ${cls}">${label}</span></td></tr>`;
   }).join("");
 }
+
+/* ── synthetic traffic ───────────────────────────────── */
+const nf = new Intl.NumberFormat("en-US");
+const MIX_NOTE = {
+  realistic: "Mostly browsers and unsigned scrapers, about a sixth signed agents, a few percent hostile.",
+  attack: "An origin under attack: every hostile kind well represented.",
+  uniform: "Every kind at an equal share of requests. Best coverage per request.",
+};
+const GROUPS = {visitor: "Visitors without a signature", agent: "Registered agents",
+  misconfigured: "Misconfigured agents", attack: "Attacks", malformed: "Malformed headers"};
+let tLax = false, tTimer = null, tLast = null, tHover = null, tGeom = null;
+
+function tSetLax(v) {
+  tLax = v;
+  $("t-strict").setAttribute("aria-pressed", String(!v));
+  $("t-lax").setAttribute("aria-pressed", String(v));
+}
+$("t-strict").addEventListener("click", () => tSetLax(false));
+$("t-lax").addEventListener("click", () => tSetLax(true));
+$("t-mix").addEventListener("change", () => { $("t-mixnote").textContent = MIX_NOTE[$("t-mix").value]; });
+$("t-mixnote").textContent = MIX_NOTE.realistic;
+
+$("t-start").addEventListener("click", async () => {
+  $("t-start").disabled = true;
+  $("t-note").textContent = "Starting…";
+  const r = await api("/api/traffic/start", {
+    mix: $("t-mix").value, requests: +$("t-req").value, rate: +$("t-rate").value,
+    concurrency: +$("t-conc").value, transport: $("t-transport").value, lax: tLax,
+  });
+  if (r.error) { $("t-note").textContent = r.error; $("t-start").disabled = false; return; }
+  tRender(r);
+  clearTimeout(tTimer);
+  tTimer = setTimeout(tPoll, 400);
+});
+$("t-stop").addEventListener("click", async () => {
+  $("t-stop").disabled = true;
+  tRender(await api("/api/traffic/stop", {}));
+});
+
+async function tPoll() {
+  clearTimeout(tTimer);
+  let s;
+  try { s = await api("/api/traffic"); } catch (e) { $("t-note").textContent = "Lost contact with the app server."; return; }
+  tRender(s);
+  if (s.state === "running" && !$("view-traffic").hidden) tTimer = setTimeout(tPoll, 500);
+}
+
+function tRender(s) {
+  tLast = s;
+  const running = s.state === "running";
+  $("t-start").disabled = running;
+  $("t-stop").disabled = !running;
+  if (s.state === "idle") { tRows(s.kinds.map((k) => ({...k, count: 0, matched: 0, outcomes: {}, variants: {}}))); drawChart([]); return; }
+  const c = s.config;
+  $("t-note").textContent = running
+    ? `Running · ${c.transport === "http" ? c.endpoint : "in process"} · ${c.lax ? "lax" : "strict"} verifier · seed ${c.seed}`
+    : s.state === "error" ? `Error: ${s.error}` : `${s.state === "stopped" ? "Stopped" : "Finished"} in ${s.elapsed.toFixed(1)} s · seed ${c.seed}`;
+
+  $("t-done").innerHTML = `${nf.format(s.done)}<span> / ${nf.format(s.planned)}</span>`;
+  $("t-prog").style.width = `${Math.min(100, 100 * s.done / s.planned)}%`;
+  $("t-rps").innerHTML = `${nf.format(running ? s.rps_now : Math.round(s.rps))}<span> req/s</span>`;
+  $("t-rps-note").textContent = running ? `In the last full second · average ${nf.format(Math.round(s.rps))}` : `Average over the run, ${c.transport === "http" ? "over HTTP" : "in process"}`;
+  const l = s.latency_ms, ms = (v) => v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+  $("t-lat").innerHTML = `${ms(l.p95)}<span> ms</span>`;
+  $("t-lat-note").textContent = `95th percentile · p50 ${ms(l.p50)} · p99 ${ms(l.p99)} ms`;
+  const pct = s.done ? (100 * s.matched / s.done) : 0;
+  $("t-correct").textContent = s.done ? `${pct === 100 ? "100" : pct.toFixed(2)}%` : "—";
+  $("t-correct-note").textContent = `${nf.format(s.mismatched)} wrong · ${nf.format(s.crash_count)} unanswered`;
+  $("t-correct-box").className = "stat" + (!s.done ? "" : (c.lax ? (s.mismatched ? " bad" : "") : (s.mismatched || s.crash_count ? " bad" : " good")));
+
+  const b = $("t-banner");
+  if (s.passed === null || s.passed === undefined) b.hidden = true;
+  else {
+    b.hidden = false;
+    b.className = "banner" + (s.passed ? "" : " bad");
+    const kinds = (list) => list.map((k) => `<code>${esc(k)}</code>`).join(", ") || "none";
+    if (c.lax) b.innerHTML = s.passed
+      ? `Negative control passed. Wrong outcomes appear in exactly the kinds the lax verifier's four weaknesses predict: ${kinds(s.mismatched_kinds)}.`
+      : `Negative control failed. Wrong outcomes in ${kinds(s.mismatched_kinds)}; expected exactly ${kinds(s.lax_expected)}.`;
+    else b.innerHTML = s.passed
+      ? `Passed. All ${nf.format(s.done)} requests got the outcome the specification requires. No replay burst got more than one copy through, and every request was answered.`
+      : `Failed. ${nf.format(s.mismatched)} requests got the wrong outcome${s.crash_count ? `, ${nf.format(s.crash_count)} of them unanswered` : ""}, in ${kinds(s.mismatched_kinds)}. Examples are below.`;
+  }
+
+  const bu = s.bursts;
+  $("t-bursts").innerHTML = `
+    <div><b>${nf.format(bu.groups)}</b><span>bursts of ${c.burst} copies</span></div>
+    <div><b>${nf.format(bu.exactly_one)}</b><span>exactly one accepted</span></div>
+    <div><b style="color:var(${bu.more_than_one && !c.lax ? "--bad" : "--fg"})">${nf.format(bu.more_than_one)}</b><span>more than one accepted</span></div>
+    <div><b>${nf.format(s.nonce_cache)}</b><span>nonces held now</span></div>`;
+
+  const outs = Object.entries(s.outcomes);
+  const top = Math.max(1, ...outs.map(([, n]) => n));
+  $("t-outcomes").innerHTML = outs.length ? outs.map(([o, n]) => `
+    <div class="row wide"><span class="l">${esc(o)}</span>
+      <div class="track"><div class="fill${o === "accepted" ? " good" : (o === "crash" || o === "no_response") ? " hot" : ""}" style="width:${100 * n / top}%"></div></div>
+      <span class="v">${nf.format(n)}</span></div>`).join("") : `<span class="muted small">No requests yet.</span>`;
+
+  tRows(s.kinds);
+  drawChart(s.timeline);
+
+  let extra = "";
+  const crashes = Object.entries(s.crashes || {}), server = Object.entries(s.server_exceptions || {});
+  if (crashes.length || server.length) extra += `<div class="panel" style="margin-bottom:16px"><h3>Requests the verifier did not answer</h3><p class="muted small" style="margin:0">In process, the verifier raised an exception instead of rejecting. Over HTTP the connection ended without a response; lines marked "raised in the server" say why.</p><pre class="out">${esc([...crashes.map(([m, n]) => `×${n}  ${m}`), ...server.map(([m, n]) => `×${n}  raised in the server: ${m}`)].join("\n"))}</pre></div>`;
+  if (s.examples && s.examples.length) extra += `<details class="check"><summary>${s.examples.length} example${s.examples.length === 1 ? "" : "s"} of a wrong outcome</summary><pre class="out">${esc(s.examples.map((e) =>
+    `${e.kind}${e.variant ? " / " + e.variant : ""}  GET ${e.path}\n  expected ${e.expected}\n  got      ${e.got}${e.detail ? "  (" + e.detail + ")" : ""}\n` +
+    Object.entries(e.headers).map(([k, v]) => `  ${k}: ${v}`).join("\n")).join("\n\n"))}</pre></details>`;
+  $("t-extra").innerHTML = extra;
+}
+
+function tRows(kinds) {
+  let group = "", html = "";
+  for (const k of kinds) {
+    if (k.group !== group) { group = k.group; html += `<tr class="grp"><td colspan="5">${esc(GROUPS[group] || group)}</td></tr>`; }
+    const said = Object.entries(k.outcomes).map(([o, n]) => `<span class="mono">${esc(o)}</span> ${nf.format(n)}`).join(" · ");
+    const variants = Object.entries(k.variants || {});
+    const wrong = k.count - k.matched;
+    const chip = !k.count ? `<span class="chip idle">—</span>` : wrong ? `<span class="chip bad">${nf.format(wrong)} wrong</span>` : `<span class="chip ok">Match</span>`;
+    html += `<tr><td>${esc(k.label)}<br><span class="mono muted small">${esc(k.name)}</span></td>
+      <td class="mono small">${esc(k.expect)}</td><td class="num">${k.count ? nf.format(k.count) : "—"}</td>
+      <td class="small">${said || "—"}${variants.length ? `<ul class="variants">${variants.map(([v, n]) => `<li>${esc(v)} ×${nf.format(n)}</li>`).join("")}</ul>` : ""}</td>
+      <td>${chip}</td></tr>`;
+  }
+  $("t-rows").innerHTML = html;
+}
+
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+}
+const compact = (v) => v >= 10000 ? `${+(v / 1000).toFixed(1)}K` : nf.format(v);
+
+function segment(cls, x, yTop, w, h, round) {
+  if (h <= 0) return "";
+  const r = round ? Math.min(4, w / 2, h) : 0;
+  if (!r) return `<rect class="${cls}" x="${x}" y="${yTop}" width="${w}" height="${h}"/>`;
+  return `<path class="${cls}" d="M${x},${yTop + h}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${yTop + h}Z"/>`;
+}
+
+function drawChart(tl) {
+  const box = $("t-chart"), svg = box.querySelector("svg");
+  const W = Math.max(320, box.clientWidth - 24), H = 240, L = 46, R = 6, T = 10, B = 24;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("height", H);
+  if (!tl || !tl.length) {
+    tGeom = null; $("t-tip").hidden = true;
+    svg.innerHTML = `<text class="axis" x="${W / 2}" y="${H / 2}" text-anchor="middle">Start a run to see traffic here.</text>`;
+    return;
+  }
+  const slots = Math.max(tl.length, 30), slot = (W - L - R) / slots, bw = Math.max(2, Math.min(24, slot - 2));
+  const total = (r) => r.accepted + r.rejected + r.wrong;
+  const max = Math.max(1, ...tl.map(total)), step = niceStep(max / 4), top = Math.ceil(max / step) * step;
+  const y = (v) => T + (H - T - B) * (1 - v / top);
+  let out = `<rect class="hl" id="t-hl" x="0" y="${T}" width="${slot}" height="${H - T - B}" visibility="hidden"/>`;
+  for (let v = 0; v <= top + 1e-9; v += step)
+    out += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${compact(v)}</text>`;
+  const every = slots <= 30 ? 5 : slots <= 60 ? 10 : 15;
+  tl.forEach((r, i) => {
+    const x = L + i * slot + (slot - bw) / 2;
+    const parts = [["s-acc", r.accepted], ["s-rej", r.rejected], ["s-bad", r.wrong]].filter(([, n]) => n > 0);
+    let acc = 0;
+    parts.forEach(([cls, n], j) => {
+      const y0 = y(acc), y1 = y(acc + n);
+      acc += n;
+      const gap = j > 0 && y0 - y1 > 3 ? 2 : 0;       // 2px surface gap between stacked segments
+      out += segment(cls, x, y1, bw, y0 - y1 - gap, j === parts.length - 1 && bw >= 8);
+    });
+    if (r.t % every === 0) out += `<text class="axis" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${r.t}s</text>`;
+  });
+  svg.innerHTML = out;
+  tGeom = {L, slot, bw, tl, T};
+  if (tHover !== null) tShowTip(tHover);
+}
+
+function tShowTip(i) {
+  const tip = $("t-tip"), hl = document.getElementById("t-hl");
+  if (!tGeom || i < 0 || i >= tGeom.tl.length) { tip.hidden = true; if (hl) hl.setAttribute("visibility", "hidden"); return; }
+  const r = tGeom.tl[i], x = tGeom.L + i * tGeom.slot;
+  hl.setAttribute("x", x); hl.setAttribute("width", tGeom.slot); hl.setAttribute("visibility", "visible");
+  tip.innerHTML = `<b>${r.t}–${r.t + 1} s · ${nf.format(r.accepted + r.rejected + r.wrong)} requests</b><br>
+    <i class="s-acc"></i>Accepted, as required: ${nf.format(r.accepted)}<br>
+    <i class="s-rej"></i>Rejected, as required: ${nf.format(r.rejected)}<br>
+    <i class="s-bad"></i>Wrong outcome or no answer: ${nf.format(r.wrong)}`;
+  tip.hidden = false;
+  const box = $("t-chart"), left = 12 + x + tGeom.slot + 8;
+  tip.style.top = "16px";
+  tip.style.left = (left + tip.offsetWidth > box.clientWidth ? Math.max(0, 12 + x - tip.offsetWidth - 8) : left) + "px";
+}
+$("t-chart").addEventListener("mousemove", (e) => {
+  if (!tGeom) return;
+  const svg = $("t-chart").querySelector("svg"), rect = svg.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) * (svg.viewBox.baseVal.width / rect.width);
+  tHover = Math.floor((sx - tGeom.L) / tGeom.slot);
+  tShowTip(tHover);
+});
+$("t-chart").addEventListener("mouseleave", () => { tHover = null; tShowTip(-1); });
+window.addEventListener("resize", () => { if (tLast && tLast.timeline) drawChart(tLast.timeline); });
 
 renderChecks();
 route();

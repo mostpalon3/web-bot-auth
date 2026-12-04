@@ -759,6 +759,29 @@ Census, differential and conformance tooling; the RFC-vector tests; the lax
 negative-control origin; pre-registration; codebook; curated datasets. The
 conformance harness is ready for anyone with allowlist access.
 
+A labelled synthetic-traffic generator (`testbed/traffic.py`, `./run.sh
+traffic`) drives the reference verifier on loopback with eighteen kinds of
+request: unsigned browsers and scrapers, registered agents, misconfigured
+agents, impostors, in-transit tampering, cross-origin signatures, replays,
+simultaneous replay bursts and malformed headers. It scores each response
+against the outcome the specification requires. Its first run found three
+defects in the reference verifier that one-request-at-a-time testing had
+not. First, the nonce was checked early and recorded late, so copies of one
+signed request arriving together were all accepted, up to six of six.
+Second, a non-integer `created` or `expires` raised an exception instead of
+a rejection. Third, so did an unsupported derived component. The nonce
+check and record are now one atomic step, and the cache drops entries once
+their signature expires, which bounds its size. Malformed parameters and
+components are rejected with a reason. No published figure depends on these
+paths: the conformance matrix sends one request at a time, and none of its
+cases carries a malformed parameter. The generator is held to the same
+standard as the matrix. Against the lax verifier it must report wrong
+outcomes in exactly the kinds its four weaknesses predict (`expired`,
+`forwarded_host`, `no_tag`, `replay`, `replay_burst`) and nowhere else, and
+`tests/test_traffic.py` checks that. The strict verifier answers 100,000
+mixed requests with no wrong outcome, at about 20,000 per second in process
+and 3,000 per second over loopback HTTP.
+
 ---
 
 ## What is still needed

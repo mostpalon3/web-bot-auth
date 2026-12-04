@@ -3,8 +3,10 @@
 A small browser front end for a demo or a viva. It shows every published
 result computed live from results/, runs the offline checks (unit tests,
 instrument validation, figure reproduction), and lets you sign a request and
-verify it against the strict reference verifier, or run the full conformance
-matrix against the strict and lax verifiers.
+verify it against the strict reference verifier, run the full conformance
+matrix against the strict and lax verifiers, or drive the verifier with
+thousands of labelled synthetic requests (testbed/traffic.py) and watch it
+score them live.
 
 Offline by construction: it binds to 127.0.0.1, uses an ephemeral in-memory key
 that is never written to disk, and sends nothing to any third party. Live
@@ -33,6 +35,7 @@ sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)
 
 import reproduce  # noqa: E402
+from testbed import traffic  # noqa: E402
 from testbed.origin import Rejected, Verifier  # noqa: E402
 from wba.keys import SigningKey  # noqa: E402
 from wba.mutations import CASES  # noqa: E402
@@ -51,7 +54,8 @@ DIRECTORY = {"keys": [KEY.jwk()]}
 COMMANDS = {
     "tests": [[PY, "tests/test_rfc9421_vectors.py"],
               [PY, "tests/test_directory.py"],
-              [PY, "tests/test_wba_profile.py"]],
+              [PY, "tests/test_wba_profile.py"],
+              [PY, "tests/test_traffic.py"]],
     "validate": [[PY, "validate.py"]],
     "verify_e1": [[PY, "verify_e1.py"]],
     "e3": [[PY, "validate_e3.py"]],
@@ -230,6 +234,50 @@ def matrix(lax: bool) -> dict:
             "findings": [r["case"] for r in rows if r["verdict"] == "finding"]}
 
 
+# ── synthetic traffic ─────────────────────────────────────────────────────
+
+TRAFFIC = {"run": None}
+TRAFFIC_LOCK = threading.Lock()
+
+
+def traffic_start(body: dict) -> dict:
+    """Start one labelled traffic run against a fresh verifier on loopback."""
+    with TRAFFIC_LOCK:
+        current = TRAFFIC["run"]
+        if current is not None and current.state == "running":
+            return {"error": "A run is already going. Stop it first.", "busy": True}
+        try:
+            run = traffic.Run(
+                requests=int(body.get("requests", 10_000)),
+                concurrency=int(body.get("concurrency", 16)),
+                mix=str(body.get("mix", "realistic")),
+                transport=str(body.get("transport", "http")),
+                lax=bool(body.get("lax")),
+                rate=float(body.get("rate", 0)),
+            )
+        except (TypeError, ValueError) as exc:
+            return {"error": str(exc)}
+        TRAFFIC["run"] = run.start()
+    return run.snapshot()
+
+
+def traffic_status() -> dict:
+    run = TRAFFIC["run"]
+    if run is None:
+        return {"state": "idle", "mixes": traffic.MIX_NOTES,
+                "kinds": [{"name": k.name, "label": k.label, "group": k.group,
+                           "expect": k.expect} for k in traffic.KINDS]}
+    return run.snapshot()
+
+
+def traffic_stop() -> dict:
+    run = TRAFFIC["run"]
+    if run is not None:
+        run.stop()
+        run.wait(10)
+    return traffic_status()
+
+
 # ── HTTP ──────────────────────────────────────────────────────────────────
 
 class Handler(BaseHTTPRequestHandler):
@@ -268,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": f"{type(exc).__name__}: {exc}"}, 500)
         if path == "/api/profiles":
             return self._json(PROFILES)
+        if path == "/api/traffic":
+            return self._json(traffic_status())
         return self._json({"error": "not found"}, 404)
 
     def do_POST(self):
@@ -287,6 +337,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(lab_verify(body))
         if path == "/api/matrix":
             return self._json(matrix(bool(body.get("lax"))))
+        if path == "/api/traffic/start":
+            return self._json(traffic_start(body))
+        if path == "/api/traffic/stop":
+            return self._json(traffic_stop())
         return self._json({"error": "not found"}, 404)
 
 

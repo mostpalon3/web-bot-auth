@@ -354,6 +354,19 @@ def agent_component(label: str = "sig1") -> tuple:
     return ("signature-agent", {"key": label})
 
 
+def agent_shape(agent_url: str, profile: str = "draft-01", label: str = "sig1",
+                components: Optional[list] = None) -> tuple:
+    """The Signature-Agent value and covered components a profile sends."""
+    base = list(components or DEFAULT_COMPONENTS)
+    if profile == "draft-01":
+        return f'{label}="{agent_url}"', base + [agent_component(label)]
+    if profile == "legacy-covered":
+        return f'"{agent_url}"', base + ["signature-agent"]
+    if profile == "legacy-uncovered":
+        return f'"{agent_url}"', base
+    raise ValueError(f"unknown profile {profile!r}; one of {sorted(PROFILES)}")
+
+
 def agent_headers(key: SigningKey, url: str, agent_url: str, *,
                   profile: str = "draft-01", label: str = "sig1",
                   method: str = "GET", lifetime: int = 300,
@@ -363,18 +376,7 @@ def agent_headers(key: SigningKey, url: str, agent_url: str, *,
     `legacy-uncovered` reproduces byte-for-byte what differential.py and the
     other September 2026 experiments sent, so a re-run can compare the two.
     """
-    base = list(components or DEFAULT_COMPONENTS)
-    if profile == "draft-01":
-        hdr = f'{label}="{agent_url}"'
-        comps = base + [agent_component(label)]
-    elif profile == "legacy-covered":
-        hdr = f'"{agent_url}"'
-        comps = base + ["signature-agent"]
-    elif profile == "legacy-uncovered":
-        hdr = f'"{agent_url}"'
-        comps = base
-    else:
-        raise ValueError(f"unknown profile {profile!r}; one of {sorted(PROFILES)}")
+    hdr, comps = agent_shape(agent_url, profile, label, components)
     request = Request(method, url, {"Signature-Agent": hdr})
     params = SigParams.fresh(key.thumbprint(), lifetime=lifetime, components=comps)
     headers = sign(key, request, params, label=label)

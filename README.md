@@ -46,6 +46,25 @@ For a demo or a viva, `./run.sh ui` opens a local app at
 reproduction checks live, and signs and verifies requests in the browser. It
 binds to loopback and sends nothing to any third party.
 
+To test the verifier under load, `./run.sh traffic` (or the app's **Traffic**
+tab) sends thousands of labelled fake requests through the reference verifier
+on an ephemeral `127.0.0.1` port and scores every response. The requests cover
+browsers, scrapers, registered and misconfigured agents, impostors, tampering,
+replays, simultaneous replay bursts and malformed headers.
+
+```bash
+./run.sh traffic                                   # 10,000 requests, every kind equally
+./run.sh traffic --requests 100000 --concurrency 32 --mix realistic
+./run.sh traffic --rate 500 --mix attack           # a steady 500 req/s
+./run.sh traffic --lax    # negative control: must fail on exactly the lax
+                          # verifier's weaknesses, and nowhere else
+```
+
+It exits non-zero on any wrong outcome or unanswered request.
+`tests/test_traffic.py`, which `./run.sh check` runs, pins the three verifier
+defects the generator found: a replay race, and two inputs that raised
+exceptions instead of being rejected.
+
 ## Before pointing any of this at the internet
 
 Every collection script requires `--contact` (a monitored address) and
@@ -153,12 +172,13 @@ Results land in `results/` as timestamped CSV and JSON.
 | `wba/signature.py` | RFC 9421 signature base and header emission |
 | `wba/mutations.py` | **the experiment** — the conformance matrix |
 | `testbed/origin.py` | strictly conforming reference origin, used as ground truth |
+| `testbed/traffic.py` | labelled synthetic traffic against the reference verifier, loopback only (`./run.sh traffic`) |
 | `run_conformance.py` | sends the matrix, classifies, records |
 | `validate.py` | positive and negative controls; run before every round |
 | `analyze.py` | per-requirement rates with Wilson intervals, origin profiles |
-| `tests/` | RFC 9421 and draft-01 test-vector conformance, directory parsing |
+| `tests/` | RFC 9421 and draft-01 test-vector conformance, directory parsing, verifier under load |
 | `agentcover.py` | **E11** — E1's request against a draft-01-conformant one |
-| `ui/` | local demo app: results, live checks, signature lab (`./run.sh ui`) |
+| `ui/` | local demo app: results, live checks, signature lab, conformance, live traffic (`./run.sh ui`) |
 | `PREREGISTRATION.md` | hypotheses and analysis plan, fixed before collection |
 | `wba/directory.py` | directory and Signature Agent Card parsing |
 | `scan.py` | **T1 census** — concurrent, rate-limited, resumable |
