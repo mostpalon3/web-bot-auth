@@ -10,7 +10,7 @@ first test of the code that records it - and there is no second chance at a
 month of unattended collection.
 
     python -m testbed.origin --port 8422              # publishes the directory
-    python -m honeypot.server --domain test.local --port 8080
+    python -m honeypot.server --domain test.local --port 8080 --allow-local-agents
     python -m honeypot.simulate --obedient
     python -m honeypot.simulate --violating
 """

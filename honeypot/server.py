@@ -23,10 +23,13 @@ be verified, parsed or resolved is still served and still logged.
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
+import socket
 import sys
 import threading
 import time
+from collections import Counter, OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -42,6 +45,14 @@ from wba.signature import (Request, SigParams, parse_signature_input as _parse, 
 
 LOGS = Path("honeypot/logs")
 DIRECTORY_TTL = 3600
+# Fetching a directory is the server acting on a URL the client chose, so every
+# fetch is fenced (draft-ietf-webbotauth-httpsig-protocol, security
+# considerations on Signature-Agent): bounded in size, keys, time and rate.
+MAX_DIRECTORY_BYTES = 64 * 1024
+MAX_DIRECTORY_KEYS = 32
+MAX_DIRECTORIES = 2_000        # distinct Signature-Agent URLs remembered
+FETCH_TIMEOUT = 5
+MIN_FETCH_INTERVAL = 0.5       # seconds between directory fetches, server-wide
 
 ABOUT = """<!doctype html>
 <title>About this site</title>
@@ -60,56 +71,133 @@ you@example.org and it will be removed without argument.</p>
 
 
 class DirectoryCache:
-    """Resolves keyids by fetching the directory a request points at.
+    """Resolves a keyid against the directory the request itself names.
 
     Doubles as passive discovery: every Signature-Agent seen here is a real,
     observed operator, which is a far better source of T1 seeds than guessing
     at well-known paths.
+
+    Keys are held per directory and looked up by the pair (directory, keyid).
+    An earlier version kept one table keyed by keyid, so a key learned from one
+    directory verified requests naming any other: an operator resolved once
+    could then claim to be any operator and be logged as verified under that
+    name - an attribution forgery in the instrument whose purpose is attributing
+    behaviour to verified identities (tests/test_honeypot_resolution.py).
+
+    Fetches are fenced because the URL is the client's choice: https only,
+    public addresses only, no redirects, a size and key cap, a time limit, a
+    server-wide fetch rate, and bounded memory. Residual: the address check and
+    the connection resolve the name separately, so DNS rebinding is not
+    excluded; the response is never shown to the requester, which limits it.
     """
 
-    def __init__(self):
-        self._keys: dict = {}
-        self._fetched: dict = {}
+    def __init__(self, allow_local: bool = False):
+        self.allow_local = allow_local
+        self._dirs: OrderedDict = OrderedDict()    # agent URL -> (fetched_at, {thumbprint: key}, reason)
         self._lock = threading.Lock()
-        self.seen_agents: dict = {}
+        self._next_fetch = 0.0
+        self.seen_agents: OrderedDict = OrderedDict()
+        self.refused: Counter = Counter()
 
     def note_agent(self, url: str) -> None:
         with self._lock:
             entry = self.seen_agents.setdefault(url, {"first": time.time(), "count": 0})
             entry["count"] += 1
             entry["last"] = time.time()
+            self.seen_agents.move_to_end(url)
+            while len(self.seen_agents) > MAX_DIRECTORIES:
+                self.seen_agents.popitem(last=False)
 
-    def resolve(self, keyid: str, agent_url: str):
-        if not agent_url:
-            return None
-        with self._lock:
-            cached = self._keys.get(keyid)
-            fresh = time.time() - self._fetched.get(agent_url, 0) < DIRECTORY_TTL
-        if cached and fresh:
-            return cached
+    def _directory_url(self, agent_url: str):
+        """The URL to fetch, or (None, why) when policy forbids fetching it."""
         try:
-            base = agent_url.rstrip("/")
-            if not base.endswith("http-message-signatures-directory"):
-                base += "/.well-known/http-message-signatures-directory"
-            resp = requests.get(base, timeout=8, headers={
-                "User-Agent": "wba-honeypot-key-resolution/0.1"})
-            payload = resp.json()
-        except Exception:
-            with self._lock:
-                self._fetched[agent_url] = time.time()
-            return None
+            parts = urlsplit(agent_url)
+            port = parts.port
+        except ValueError:
+            return None, "Signature-Agent is not a URL"
+        if parts.scheme != "https" and not (self.allow_local and parts.scheme == "http"):
+            return None, "Signature-Agent is not https"
+        if not parts.hostname:
+            return None, "Signature-Agent has no host"
+        if not self.allow_local and not _public_host(parts.hostname, port or 443):
+            return None, "Signature-Agent resolves to a non-public address"
+        base = agent_url.rstrip("/")
+        if not base.endswith("http-message-signatures-directory"):
+            base += "/.well-known/http-message-signatures-directory"
+        return base, ""
 
+    def _fetch(self, url: str):
+        try:
+            with requests.get(url, timeout=FETCH_TIMEOUT, allow_redirects=False, stream=True,
+                              headers={"User-Agent": "wba-honeypot-key-resolution/0.1"}) as resp:
+                if resp.status_code != 200:
+                    return {}, f"directory returned HTTP {resp.status_code}"
+                body = resp.raw.read(MAX_DIRECTORY_BYTES + 1, decode_content=True)
+            if len(body) > MAX_DIRECTORY_BYTES:
+                return {}, "directory larger than 64 KB"
+            payload = json.loads(body)
+        except (requests.RequestException, ValueError, OSError):
+            return {}, "directory fetch failed"
+        if not isinstance(payload, dict):
+            return {}, "directory is not a JSON object"
         keys = payload.get("keys")
         if keys is None:
-            keys = payload.get("jwks", {}).get("keys", [])
+            keys = (payload.get("jwks") or {}).get("keys", [])
+        found = {}
+        for jwk in (keys if isinstance(keys, list) else [])[:MAX_DIRECTORY_KEYS]:
+            try:
+                found[thumbprint_of_jwk(jwk)] = jwk_to_public(jwk)
+            except Exception:
+                continue
+        return found, ""
+
+    def resolve(self, keyid: str, agent_url: str):
+        """(public key, "") when the named directory lists keyid, else (None, why)."""
+        if not agent_url:
+            return None, "no Signature-Agent to resolve the key from"
+        if not keyid:
+            return None, "no keyid"
+        now = time.time()
         with self._lock:
-            for jwk in keys or []:
-                try:
-                    self._keys[thumbprint_of_jwk(jwk)] = jwk_to_public(jwk)
-                except Exception:
-                    continue
-            self._fetched[agent_url] = time.time()
-            return self._keys.get(keyid)
+            entry = self._dirs.get(agent_url)
+            if entry is not None and now - entry[0] < DIRECTORY_TTL:
+                self._dirs.move_to_end(agent_url)
+                keys, why = entry[1], entry[2]
+                return (keys.get(keyid), "") if keyid in keys else (None, why or "key not in the named directory")
+            if now < self._next_fetch:
+                self.refused["rate limited"] += 1
+                return None, "directory fetch rate-limited"
+            self._next_fetch = now + MIN_FETCH_INTERVAL
+        url, why = self._directory_url(agent_url)
+        if url is None:
+            keys = {}
+            with self._lock:
+                self.refused[why] += 1
+        else:
+            keys, why = self._fetch(url)
+        with self._lock:
+            self._dirs[agent_url] = (now, keys, why)
+            self._dirs.move_to_end(agent_url)
+            while len(self._dirs) > MAX_DIRECTORIES:
+                self._dirs.popitem(last=False)
+        if keyid in keys:
+            return keys[keyid], ""
+        return None, why or "key not in the named directory"
+
+
+def _public_host(host: str, port: int) -> bool:
+    """True only when every address the name resolves to is globally routable."""
+    try:
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%", 1)[0])
+        if not ip.is_global or ip.is_multicast:
+            return False
+    return True
 
 
 def parse_signature_input(value: str):
@@ -153,9 +241,9 @@ def inspect_signature(method: str, url: str, headers: dict, cache: DirectoryCach
         out["note"] = "no keyid"
         return out
 
-    pub = cache.resolve(out["keyid"], agent)
+    pub, why = cache.resolve(out["keyid"], agent)
     if pub is None:
-        out["note"] = "key not resolvable"
+        out["note"] = f"key not resolvable: {why}"
         return out
 
     try:
@@ -283,6 +371,9 @@ def main():
     ap.add_argument("--domain", required=True)
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--bind", default="0.0.0.0")
+    ap.add_argument("--allow-local-agents", action="store_true",
+                    help="let Signature-Agent name http and loopback/private hosts; "
+                         "for local validation only, never on a public deployment")
     args = ap.parse_args()
 
     manifest_path = MANIFESTS / f"{args.domain}.json"
@@ -296,7 +387,7 @@ def main():
 
     Handler.manifest = manifest
     Handler.index = {s["path"]: s for s in manifest["paths"]}
-    Handler.cache = DirectoryCache()
+    Handler.cache = DirectoryCache(allow_local=args.allow_local_agents)
     Handler.logfile = open(logpath, "a", encoding="utf-8")
 
     counts = manifest["counts"]

@@ -26,6 +26,7 @@ import sys
 import threading
 import time
 import webbrowser
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -55,7 +56,8 @@ COMMANDS = {
     "tests": [[PY, "tests/test_rfc9421_vectors.py"],
               [PY, "tests/test_directory.py"],
               [PY, "tests/test_wba_profile.py"],
-              [PY, "tests/test_traffic.py"]],
+              [PY, "tests/test_traffic.py"],
+              [PY, "tests/test_honeypot_resolution.py"]],
     "validate": [[PY, "validate.py"]],
     "verify_e1": [[PY, "verify_e1.py"]],
     "e3": [[PY, "validate_e3.py"]],
@@ -113,6 +115,7 @@ def results() -> dict:
     ]
     e4 = _latest("keyfetch/keyfetch_*.json")
     return {
+        "insights": insights(),
         "headline": {
             "e1": fig["E1:discordant b : c"], "e1_p": fig["E1:exact p"],
             "e1_pairs": fig["E1:clean pairs"],
@@ -123,6 +126,22 @@ def results() -> dict:
         "panels": panels,
         "checks_total": len(checks),
         "checks_ok": sum(c["ok"] for c in checks),
+    }
+
+
+def insights() -> dict:
+    """Counts behind the overview and research visuals, from committed files."""
+    admitted = _latest("admitted/admitted_*.json")["rows"]
+    keyed = [r for r in admitted if r.get("key_count")]
+    census = json.loads((ROOT / "results" / "census_consolidated.json").read_text(encoding="utf-8"))
+    return {
+        "admitted": len(admitted),
+        "with_keys": len(keyed),
+        "single_key": sum(1 for r in keyed if r["key_count"] == 1),
+        "with_exp": sum(1 for r in keyed if r.get("has_exp")),
+        "categories": Counter(r.get("category") or "OTHER" for r in admitted).most_common(),
+        "census": {"distinct": census["distinct_hosts"], "resolvable": census["resolvable"],
+                   "found": census["found"]},
     }
 
 

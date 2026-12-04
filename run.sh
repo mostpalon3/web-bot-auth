@@ -48,6 +48,7 @@ cmd_check() {
   "$PY" tests/test_directory.py
   "$PY" tests/test_wba_profile.py
   "$PY" tests/test_traffic.py
+  "$PY" tests/test_honeypot_resolution.py
   "$PY" validate.py
 }
 

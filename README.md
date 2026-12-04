@@ -172,6 +172,7 @@ Results land in `results/` as timestamped CSV and JSON.
 | `wba/signature.py` | RFC 9421 signature base and header emission |
 | `wba/mutations.py` | **the experiment** — the conformance matrix |
 | `testbed/origin.py` | strictly conforming reference origin, used as ground truth |
+| `RESEARCH_AGENDA.md` | instrument defects found in December 2026, and four ranked research directions with methods |
 | `testbed/traffic.py` | labelled synthetic traffic against the reference verifier, loopback only (`./run.sh traffic`) |
 | `run_conformance.py` | sends the matrix, classifies, records |
 | `validate.py` | positive and negative controls; run before every round |

@@ -782,6 +782,20 @@ outcomes in exactly the kinds its four weaknesses predict (`expired`,
 mixed requests with no wrong outcome, at about 20,000 per second in process
 and 3,000 per second over loopback HTTP.
 
+Code review of the honeypot before deployment found two more defects, both
+in how it resolves keys. First, it cached keys by keyid alone, so after one
+honest request from its own directory, a signer could name any operator's
+directory and be logged as verified under that operator's identity. In the
+instrument built to attribute `robots.txt` violations to verified
+identities, that is an attribution forgery. Second, it fetched whatever
+`Signature-Agent` named, with no fences. Keys are now looked up by the pair
+(directory, keyid). Fetches are https only, to public addresses only, with
+no redirects and with size, key-count, time and rate limits.
+`tests/test_honeypot_resolution.py` pins both fixes. Neither had produced
+data, because the honeypot has not been deployed. `RESEARCH_AGENDA.md` turns
+these five defects into an audit of deployed verifiers (D1) and sets out
+three further directions.
+
 ---
 
 ## What is still needed
@@ -800,6 +814,9 @@ and 3,000 per second over loopback HTTP.
 | Re-census for longitudinal comparison | months away; strengthens §4.2 |
 | ~~Serve our own directory at the defined media type~~ | **done — Worker serves `application/http-message-signatures-directory+json`** |
 | Fix the source-address filter in `keyfetch.py` | ipify and Cloudflare disagree on our egress; exclusion fell back to User-Agent |
+| D1: audit deployed verifiers (binding, replay atomicity, fetch fencing, robustness) | harness built (`testbed/traffic.py`); needs per-library adapters; offline (RESEARCH_AGENDA.md) |
+| D2: bot deny-lists as a downgrade of fediverse federation from RFC 9421 to draft-cavage | designed; step 1 is offline (RESEARCH_AGENDA.md) |
+| D3: key rotation rate and revocation window, from a re-probe of the 82 E6 directories | designed; same footprint as E6 (RESEARCH_AGENDA.md) |
 
 ## Honest assessment
 

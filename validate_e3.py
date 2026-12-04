@@ -82,7 +82,8 @@ def main() -> int:
                            "--keydir", "keys_vb", "--card",
                            "--purpose", "ai-training", "--rate", "600"))
         procs.append(spawn("-m", "honeypot.server", "--domain", DOMAIN,
-                           "--port", str(HONEYPOT_PORT), "--bind", "127.0.0.1"))
+                           "--port", str(HONEYPOT_PORT), "--bind", "127.0.0.1",
+                           "--allow-local-agents"))
         time.sleep(4)
 
         print("\ntraffic")

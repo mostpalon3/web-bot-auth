@@ -5,20 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Signed Lane</title>
 <style>
-/* Layout: one 1080px column; a top bar, four views switched by tabs. System fonts so it runs offline. */
+/* Layout: one 1120px column under a sticky bar; six views switched by hash. System fonts, so it runs offline. */
 :root {
-  --bg: #F5F6F8; --surface: #FFFFFF; --fg: #151922; --muted: #5A6274; --rule: #DDE1E8;
-  --ink: #2546C4; --ink-soft: #E6EBFB; --bad: #BC3127; --bad-soft: #F8E2DF;
-  --good: #2B7553; --good-soft: #E0F1E8; --code: #EEF0F4; --bar: #A3AABA;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --bg: #F6F7F9; --surface: #FFFFFF; --surface-2: #FAFBFC; --fg: #0E1116; --muted: #5C6371; --faint: #8B92A1;
+  --line: #E6E8EC; --line-2: #EFF1F4;
+  --accent: #4F46E5; --accent-soft: #EEEDFD; --accent-ink: #3F37C9;
+  --good: #16794C; --good-soft: #E5F3EB; --bad: #C8382C; --bad-soft: #FBEAE7; --warn: #9A5B00; --warn-soft: #FBF1E0;
+  --bar: #B3B9C5; --code: #F1F3F6;
+  --r: 14px; --r-sm: 10px;
+  --shadow: 0 1px 2px rgba(15, 17, 22, .04), 0 10px 30px -18px rgba(15, 17, 22, .18);
+  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0E1117; --surface: #161A22; --fg: #E5E8EE; --muted: #9AA2B3; --rule: #282F3C;
-    --ink: #93A6FF; --ink-soft: #1C2440; --bad: #FF7D72; --bad-soft: #3A1D1B;
-    --good: #5FC79B; --good-soft: #15302A; --code: #1B2029; --bar: #596173;
+    --bg: #0A0B0E; --surface: #111318; --surface-2: #14171D; --fg: #ECEEF3; --muted: #A2A8B6; --faint: #747B8B;
+    --line: #23272F; --line-2: #1A1D24;
+    --accent: #8E95FF; --accent-soft: #1C1F42; --accent-ink: #B4B9FF;
+    --good: #4FC48D; --good-soft: #10271D; --bad: #FF7A6E; --bad-soft: #32181A; --warn: #F0B45A; --warn-soft: #2E2210;
+    --bar: #4B5262; --code: #181B22;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px -18px rgba(0, 0, 0, .6);
     color-scheme: dark;
   }
 }
@@ -26,208 +33,400 @@
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
 code, pre, .mono { font-family: var(--mono); }
+code { font-size: .88em; }
 button, select, input, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent-ink); }
 
-.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
-header { background: var(--surface); border-bottom: 1px solid var(--rule); position: sticky; top: 0; z-index: 5; }
-.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px 0; flex-wrap: wrap; }
-.brand b { font-size: 1.05rem; letter-spacing: -0.01em; }
-.brand span { color: var(--muted); font-size: .85rem; margin-left: 10px; }
-.pill { font: 500 .72rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 4px; background: var(--good-soft); color: var(--good); }
-nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; }
-nav a { padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; font-weight: 500; }
-nav a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--ink); }
-nav a:hover { color: var(--fg); }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
-main { padding-block: 32px 64px; }
+/* top bar */
+header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px); border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; gap: 20px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; min-width: 0; }
+.brand svg { flex: none; }
+.brand b { display: block; font-size: .98rem; letter-spacing: -.01em; line-height: 1.2; }
+.brand small { display: block; color: var(--faint); font-size: .74rem; line-height: 1.2; }
+.tabs { display: flex; gap: 2px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
+.tabs a { padding: 6px 13px; border-radius: 999px; color: var(--muted); text-decoration: none; font-size: .86rem; font-weight: 500; white-space: nowrap; }
+.tabs a:hover { color: var(--fg); }
+.tabs a[aria-current="page"] { background: var(--fg); color: var(--bg); }
+.status { display: inline-flex; align-items: center; gap: 7px; font: 500 .74rem var(--mono); color: var(--muted); white-space: nowrap; }
+.status i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); }
+
+main { padding-block: 48px 72px; }
 section[hidden] { display: none; }
-h1 { font-size: 1.55rem; letter-spacing: -0.015em; margin: 0 0 6px; text-wrap: balance; }
-h2 { font-size: 1.05rem; margin: 0 0 10px; }
-.lede { color: var(--muted); max-width: 70ch; margin: 0 0 16px; }
-.lede:last-child { margin-bottom: 0; }
+.view { display: grid; gap: 40px; }
+.eyebrow { font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); margin: 0 0 10px; }
+h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -.025em; margin: 0 0 12px; text-wrap: balance; font-weight: 700; }
+h2 { font-size: 1.12rem; letter-spacing: -.01em; margin: 0 0 4px; }
+h3 { font-size: .95rem; margin: 0; }
+.lede { color: var(--muted); max-width: 68ch; margin: 0; font-size: 1rem; }
+.sub { color: var(--muted); margin: 0 0 16px; font-size: .9rem; max-width: 75ch; }
 .muted { color: var(--muted); }
-.small { font-size: .86rem; }
-.stack { display: grid; gap: 28px; }
+.faint { color: var(--faint); }
+.small { font-size: .84rem; }
+.sec-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
-.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.stat { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px; display: grid; gap: 6px; align-content: start; }
-.stat .n { font-size: 2.1rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.stat .n span { color: var(--muted); font-weight: 500; }
-.stat p { margin: 0; font-size: .9rem; }
-.stat .src { font: .74rem var(--mono); color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; min-width: 0; }
+.card.flat { box-shadow: none; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 
-.banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 8px; background: var(--good-soft); color: var(--good); font-weight: 500; }
+/* hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: center; }
+.lanes { display: grid; gap: 14px; }
+.lane { display: grid; gap: 6px; }
+.lane-head { display: flex; justify-content: space-between; align-items: baseline; font-size: .86rem; }
+.lane-head b { font: 600 1.25rem var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.lane-track { height: 14px; border-radius: 7px; background: var(--code); overflow: hidden; }
+.lane-track div { height: 100%; border-radius: 7px; background: var(--bar); width: 0; transition: width .8s cubic-bezier(.2, .7, .2, 1); }
+.lane.signed .lane-track div { background: var(--bad); }
+.callout { display: flex; gap: 12px; align-items: baseline; padding-top: 12px; border-top: 1px solid var(--line); font-size: .86rem; color: var(--muted); }
+.callout b { color: var(--bad); font-size: 1.05rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* stat tiles */
+.kpi { display: grid; gap: 10px; align-content: start; }
+.kpi .n { font-size: 2.1rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi .n span { color: var(--faint); font-weight: 500; font-size: 1.3rem; }
+.kpi p { margin: 0; font-size: .86rem; color: var(--muted); }
+.kpi .src { font: .72rem var(--mono); color: var(--faint); }
+.split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.split div { height: 100%; }
+.split .a { background: var(--bad); }
+.split .b { background: var(--bar); }
+.waffle { display: grid; grid-template-columns: repeat(25, 1fr); gap: 2px; }
+.waffle i { aspect-ratio: 1; border-radius: 2px; border: 1px solid var(--bar); }
+.waffle i.on { background: var(--good); border-color: var(--good); }
+.meter { height: 8px; border-radius: 4px; background: var(--code); position: relative; }
+.meter div { height: 100%; border-radius: 4px; background: var(--accent); min-width: 0; }
+
+/* banner */
+.banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border-radius: var(--r-sm); background: var(--good-soft); color: var(--good); font-weight: 500; font-size: .92rem; }
+.banner::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
 .banner.bad { background: var(--bad-soft); color: var(--bad); }
+.banner.neutral { background: var(--code); color: var(--muted); }
 .banner[hidden] { display: none; }
 .banner a { color: inherit; }
 
-.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px; display: grid; gap: 10px; min-width: 0; align-content: start; }
-.panel h3 { margin: 0; font-size: .95rem; }
-.panel h3 span { font: 500 .74rem var(--mono); color: var(--ink); margin-right: 8px; }
-.row { display: grid; grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr) 3.8rem; gap: 10px; align-items: center; }
-.row .l { font: .8rem var(--mono); overflow-wrap: anywhere; }
-.track { height: 12px; background: var(--code); border-radius: 2px; }
-.fill { height: 100%; background: var(--bar); border-radius: 2px; }
+/* flow diagram */
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; position: relative; }
+.step { position: relative; padding: 20px 22px 20px 20px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 8px; align-content: start; }
+.step:first-child { border-radius: var(--r) 0 0 var(--r); }
+.step:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.step + .step { border-left: 0; }
+.step:not(:last-child)::after { content: ""; position: absolute; right: -9px; top: 50%; width: 16px; height: 16px; background: var(--surface); border-top: 1px solid var(--line); border-right: 1px solid var(--line); transform: translateY(-50%) rotate(45deg); z-index: 1; }
+.step .k { font: 600 .7rem var(--mono); color: var(--faint); letter-spacing: .06em; }
+.step h3 { font-size: .95rem; }
+.step .big { font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.step .big.bad { color: var(--bad); }
+.step .big.zero { color: var(--accent-ink); }
+.step p { margin: 0; font-size: .82rem; color: var(--muted); }
+.flow-foot { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; font-size: .84rem; color: var(--muted); }
+.flow-foot b { color: var(--fg); font-variant-numeric: tabular-nums; }
+
+/* bar rows */
+.rows { display: grid; gap: 10px; }
+.row { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 4.2rem; gap: 12px; align-items: center; }
+.row .l { font-size: .82rem; color: var(--fg); overflow-wrap: anywhere; }
+.row .l.m { font-family: var(--mono); font-size: .78rem; }
+.track { height: 10px; background: var(--code); border-radius: 5px; overflow: hidden; }
+.fill { height: 100%; background: var(--bar); border-radius: 5px; width: 0; transition: width .7s cubic-bezier(.2, .7, .2, 1); }
 .fill.hot { background: var(--bad); }
-.row .v { font: .82rem var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+.fill.good { background: var(--good); }
+.fill.acc { background: var(--accent); }
+.row .v { font: .8rem var(--mono); text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.row.wide { grid-template-columns: minmax(0, 15.5rem) minmax(0, 1fr) 4.6rem; }
+.group-label { font: 600 .7rem var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); margin: 6px 0 -2px; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.panel-head h3 span { font: 600 .72rem var(--mono); color: var(--accent-ink); background: var(--accent-soft); padding: 2px 6px; border-radius: 4px; margin-right: 8px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.sw-hot { background: var(--bad); } .sw-bar { background: var(--bar); } .sw-acc { background: var(--accent); } .sw-good { background: var(--good); }
 
-.tablebox { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: .88rem; }
-th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
-tr:last-child td { border-bottom: 0; }
-th { font: 500 .7rem var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
-td.mono, td .mono { font-size: .8rem; }
-td.num { text-align: right; font-family: var(--mono); font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.id { font: 500 .8rem var(--mono); color: var(--ink); white-space: nowrap; }
+/* funnel */
+.funnel { display: grid; gap: 14px; }
+.fn { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 14px; align-items: center; }
+.fn .t { font-size: .84rem; color: var(--muted); }
+.fn .t b { display: block; color: var(--fg); font-size: 1.35rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fn .track { height: 22px; border-radius: 6px; }
+.fn .fill { border-radius: 6px; }
 
-.chip { display: inline-block; font: 500 .68rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; white-space: nowrap; }
+/* experiments */
+.exps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.exp { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 16px; display: grid; gap: 8px; align-content: start; }
+.exp-top { display: flex; justify-content: space-between; align-items: center; }
+.id { font: 600 .76rem var(--mono); color: var(--accent-ink); background: var(--accent-soft); padding: 2px 7px; border-radius: 5px; }
+.exp h3 { font-size: .9rem; font-weight: 600; }
+.exp p { margin: 0; font-size: .84rem; color: var(--muted); }
+.exp .script { font: .72rem var(--mono); color: var(--faint); }
+
+/* chips, buttons, tables */
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 600 .66rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 999px; white-space: nowrap; }
 .chip.ok { background: var(--good-soft); color: var(--good); }
 .chip.bad { background: var(--bad-soft); color: var(--bad); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
 .chip.idle, .chip.policy, .chip.skipped { background: var(--code); color: var(--muted); }
-.chip.run { background: var(--ink-soft); color: var(--ink); }
+.chip.run, .chip.acc { background: var(--accent-soft); color: var(--accent-ink); }
 
-.btn { border: 1px solid var(--rule); background: var(--surface); padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 500; }
-.btn:hover { border-color: var(--muted); }
-.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--surface); }
-.btn.primary:hover { filter: brightness(1.08); }
-.btn:disabled { opacity: .55; cursor: progress; }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 8px 15px; border-radius: 999px; cursor: pointer; font-weight: 500; font-size: .88rem; transition: border-color .15s, background .15s; }
+.btn:hover { border-color: var(--faint); }
+.btn.primary { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+.btn.primary:hover { opacity: .88; }
+.btn:disabled { opacity: .5; cursor: progress; }
 .btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; padding: 3px; background: var(--code); border-radius: 999px; }
+.seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; cursor: pointer; font-weight: 500; font-size: .86rem; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
 
+.tablebox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .87rem; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font: 600 .68rem var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); background: var(--surface-2); white-space: nowrap; border-bottom: 1px solid var(--line); }
+td.num, th.num { text-align: right; font-family: var(--mono); font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+tr.grp td { background: var(--surface-2); font: 600 .7rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding-block: 8px; }
+
+/* checks */
 .checks { display: grid; gap: 10px; }
-.check { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: grid; gap: 8px; }
-.check-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; }
-.check-head b { display: block; }
-.check-head .muted { font-size: .86rem; }
-.check details summary { cursor: pointer; color: var(--muted); font-size: .84rem; }
-pre.out { margin: 8px 0 0; background: var(--code); padding: 12px; border-radius: 6px; overflow: auto; max-height: 360px; font-size: .78rem; line-height: 1.5; white-space: pre; }
+.check { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 16px 18px; display: grid; gap: 8px; }
+.check-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 14px; align-items: center; }
+.check-head .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.check-head .dot.ok { background: var(--good); } .check-head .dot.bad { background: var(--bad); } .check-head .dot.run { background: var(--accent); animation: pulse 1s infinite alternate; }
+@keyframes pulse { to { opacity: .35; } }
+.check-head b { display: block; font-size: .93rem; }
+.check-head .muted { font-size: .84rem; }
+.check details summary { cursor: pointer; color: var(--muted); font-size: .82rem; }
+pre.out { margin: 8px 0 0; background: var(--code); padding: 12px 14px; border-radius: var(--r-sm); overflow: auto; max-height: 360px; font-size: .76rem; line-height: 1.55; white-space: pre; }
+.progress { height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+.progress div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 
+/* lab */
 .lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
-label { display: grid; gap: 5px; font-size: .84rem; font-weight: 500; }
-input[type=text], select, textarea { width: 100%; border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; background: var(--bg); }
-textarea { font: .78rem/1.55 var(--mono); min-height: 170px; resize: vertical; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
-.hint { font-size: .8rem; color: var(--muted); font-weight: 400; }
-.verdict { padding: 14px; border-radius: 8px; font-weight: 600; display: grid; gap: 4px; }
+.form { display: grid; gap: 14px; }
+label { display: grid; gap: 6px; font-size: .82rem; font-weight: 600; }
+input[type=text], select, textarea { width: 100%; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 9px 12px; background: var(--surface-2); font-weight: 400; }
+input[type=text]:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+textarea { font: .76rem/1.6 var(--mono); min-height: 160px; resize: vertical; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.hint { font-size: .78rem; color: var(--faint); font-weight: 400; }
+.verdict { padding: 14px 16px; border-radius: var(--r-sm); font-weight: 600; display: grid; gap: 4px; }
 .verdict.ok { background: var(--good-soft); color: var(--good); }
 .verdict.bad { background: var(--bad-soft); color: var(--bad); }
 .verdict.idle { background: var(--code); color: var(--muted); font-weight: 500; }
-.verdict code { font-weight: 500; }
-pre.base { margin: 0; background: var(--code); padding: 12px; border-radius: 6px; overflow-x: auto; font-size: .76rem; line-height: 1.6; }
+pre.base { margin: 0; background: var(--code); padding: 12px 14px; border-radius: var(--r-sm); overflow-x: auto; font-size: .75rem; line-height: 1.65; }
 
-.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
-.seg button { border: 0; background: var(--surface); padding: 7px 14px; cursor: pointer; font-weight: 500; color: var(--muted); }
-.seg button[aria-pressed="true"] { background: var(--ink-soft); color: var(--ink); }
-.summary { font-size: .95rem; }
+/* conformance */
+.stackbar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--surface); }
+.stackbar div { height: 100%; transition: flex-grow .5s; }
+.summary { font-size: .95rem; margin: 0; }
 .summary b.bad { color: var(--bad); }
 .summary b.ok { color: var(--good); }
 
 /* traffic */
 .tctl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.stats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.stat .n.sm { font-size: 1.7rem; }
-.stat .n.sm span { font-size: 1.05rem; }
-.stat.good .n { color: var(--good); }
-.stat.bad .n { color: var(--bad); }
-.progress { height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
-.progress div { height: 100%; width: 0; background: var(--ink); transition: width .3s; }
-.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: .84rem; color: var(--muted); margin: 0 0 10px; }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
-.chart { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 12px 4px; }
+.chart { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 14px 6px; }
 .chart svg { display: block; width: 100%; }
-.chart .grid { stroke: var(--rule); stroke-width: 1; }
-.chart .axis { fill: var(--muted); font: 11px var(--mono); }
+.chart .grid { stroke: var(--line-2); stroke-width: 1; }
+.chart .axis { fill: var(--faint); font: 11px var(--mono); }
 .chart .hl { fill: var(--code); }
 .s-acc { fill: var(--good); } .s-rej { fill: var(--bar); } .s-bad { fill: var(--bad); }
 i.s-acc { background: var(--good); } i.s-rej { background: var(--bar); } i.s-bad { background: var(--bad); }
-.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); padding: 8px 10px; border-radius: 6px; font-size: .8rem; line-height: 1.5; white-space: nowrap; z-index: 2; }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); padding: 8px 11px; border-radius: 8px; font-size: .78rem; line-height: 1.55; white-space: nowrap; z-index: 2; box-shadow: var(--shadow); }
 .tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
-#t-outcomes { display: grid; gap: 7px; }
-.row.wide { grid-template-columns: minmax(0, 15.5rem) minmax(0, 1fr) 4.6rem; }
-.fill.good { background: var(--good); }
-tr.grp td { background: var(--bg); font: 600 .74rem var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding-block: 7px; }
-.variants { margin: 4px 0 0; padding: 0; list-style: none; font: .74rem/1.6 var(--mono); color: var(--muted); }
-.bignums { display: flex; gap: 22px; flex-wrap: wrap; }
+#t-outcomes { display: grid; gap: 8px; }
+.variants { margin: 4px 0 0; padding: 0; list-style: none; font: .72rem/1.6 var(--mono); color: var(--faint); }
+.bignums { display: flex; gap: 24px; flex-wrap: wrap; }
 .bignums div { display: grid; }
-.bignums b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
-.bignums span { font-size: .8rem; color: var(--muted); }
+.bignums b { font-size: 1.5rem; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.bignums span { font-size: .78rem; color: var(--muted); }
+.stat-good .n { color: var(--good); } .stat-bad .n { color: var(--bad); }
 
-footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
+/* research */
+.defects { display: grid; gap: 10px; }
+.defect { display: grid; grid-template-columns: 2rem minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) 9.5rem; gap: 16px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 16px 18px; }
+.defect .num { font: 600 .8rem var(--mono); color: var(--faint); padding-top: 2px; }
+.defect h3 { font-size: .9rem; margin-bottom: 4px; }
+.defect p { margin: 0; font-size: .82rem; color: var(--muted); }
+.defect .lbl { display: block; font: 600 .64rem var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); margin-bottom: 4px; }
+.dirs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.dir { display: grid; gap: 12px; align-content: start; }
+.dir-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rank { font: 700 .76rem var(--mono); color: var(--bg); background: var(--fg); border-radius: 6px; padding: 3px 8px; }
+.dir h3 { font-size: 1.02rem; letter-spacing: -.01em; }
+.dir p { margin: 0; font-size: .86rem; color: var(--muted); }
+.dir dl { margin: 0; display: grid; gap: 10px; }
+.dir dt { font: 600 .66rem var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+.dir dd { margin: 2px 0 0; font-size: .85rem; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tags code { background: var(--code); padding: 2px 7px; border-radius: 5px; font-size: .74rem; }
+.donutrow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
+.donut { width: 96px; height: 96px; }
+.donut .bg { stroke: var(--code); } .donut .fg { stroke: var(--accent); } .donut .fg.bad { stroke: var(--bad); }
+.donut text { font: 700 18px var(--sans); fill: var(--fg); }
 
-@media (max-width: 820px) {
-  .stats, .panels, .lab { grid-template-columns: minmax(0, 1fr); }
-  .stats.four, .tctl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .row.wide { grid-template-columns: minmax(0, 1fr) 4.6rem; }
-  .row { grid-template-columns: minmax(0, 1fr) 3.6rem; gap: 4px 10px; }
-  .row .l { grid-column: 1 / -1; }
-  .check-head { grid-template-columns: minmax(0, 1fr) auto; }
-  .check-head .chip { grid-column: 1; justify-self: start; }
+footer { color: var(--faint); font-size: .78rem; padding-bottom: 36px; }
+
+@media (max-width: 960px) {
+  .bar { flex-wrap: wrap; height: auto; padding-block: 12px; gap: 10px; }
+  .tabs { order: 3; width: 100%; margin: 0; }
+  .status { margin-left: auto; }
+  .hero, .grid-2, .lab, .dirs { grid-template-columns: minmax(0, 1fr); }
+  .grid-4, .tctl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-3, .exps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow { grid-template-columns: minmax(0, 1fr); }
+  .step, .step:first-child, .step:last-child { border-radius: 0; border-left: 1px solid var(--line); }
+  .step + .step { border-top: 0; }
+  .step:first-child { border-radius: var(--r) var(--r) 0 0; } .step:last-child { border-radius: 0 0 var(--r) var(--r); }
+  .step:not(:last-child)::after { right: 50%; top: auto; bottom: -9px; transform: translateX(50%) rotate(135deg); }
+  .defect { grid-template-columns: 2rem minmax(0, 1fr); }
+  .defect > :nth-child(n+3) { grid-column: 2; }
 }
+@media (max-width: 600px) {
+  .grid-4, .grid-3, .exps, .tctl { grid-template-columns: minmax(0, 1fr); }
+  .row, .row.wide { grid-template-columns: minmax(0, 1fr) 4.2rem; gap: 4px 10px; }
+  .row .l { grid-column: 1 / -1; }
+  h1 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <div class="bar">
-      <div class="brand"><b>The Signed Lane</b><span>Web Bot Auth measurement · NSUT</span></div>
-      <span class="pill" title="Loopback only. Nothing is sent to third-party sites.">Offline · 127.0.0.1</span>
-    </div>
-    <nav aria-label="Views">
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#results" aria-label="The Signed Lane, results">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="currentColor"/><path d="M7 11h16M7 19h16" stroke="var(--bg)" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="19" r="3.2" fill="#FF6B5E"/></svg>
+      <span><b>The Signed Lane</b><small>Web Bot Auth measurement · NSUT</small></span>
+    </a>
+    <nav class="tabs" aria-label="Views">
       <a href="#results">Results</a>
       <a href="#checks">Checks</a>
       <a href="#lab">Signature lab</a>
       <a href="#conformance">Conformance</a>
       <a href="#traffic">Traffic</a>
+      <a href="#research">Research</a>
     </nav>
+    <span class="status" title="Loopback only. Nothing is sent to third-party sites."><i></i>Offline · 127.0.0.1</span>
   </div>
 </header>
 
 <main class="wrap">
 
-<section id="view-results" class="stack">
-  <div>
-    <h1>What a valid signature buys an unlisted bot</h1>
-    <p class="lede">Every number on this page is computed now, from the committed result files in <code>results/</code>. Nothing is typed in by hand.</p>
-  </div>
-  <div class="stats">
-    <div class="stat"><div class="n" id="h-e1">…</div><p>Origins that blocked the signed request but served the unsigned one, against the reverse.</p><span class="src" id="h-e1-src">E1</span></div>
-    <div class="stat"><div class="n" id="h-e4">…</div><p>Blocking origins that ever fetched the public key needed to verify the signature.</p><span class="src">E4 · keyfetch</span></div>
-    <div class="stat"><div class="n" id="h-e6">…</div><p>Admitted operators that publish any behavioural declaration.</p><span class="src">E6 · admitted probe</span></div>
-  </div>
-  <div class="banner" id="repro-banner">Checking figures…</div>
-  <div>
-    <h2>Which part of the request triggers the block</h2>
-    <p class="muted small" style="margin:0 0 14px">Block rate per arm, over origins already known to react to signing. Red bars carry the registered header name <code>Signature-Input</code>.</p>
-    <div class="panels" id="panels"></div>
-  </div>
-  <div>
-    <h2>Experiments</h2>
-    <div class="tablebox">
-      <table>
-        <thead><tr><th>ID</th><th>Question</th><th>Result</th><th>Script</th></tr></thead>
-        <tbody id="exp-rows"></tbody>
-      </table>
+<!-- ═════════════════════════════ results ═════════════════════════════ -->
+<section id="view-results" class="view">
+  <div class="hero">
+    <div>
+      <p class="eyebrow">Web Bot Auth · 10,000 origins · September 2026</p>
+      <h1>A valid signature gets a bot blocked, not admitted.</h1>
+      <p class="lede">We sent each origin the same request twice, once with a valid Web Bot Auth signature and once without it. Every number on this page is computed now from the committed result files in <code>results/</code>. Nothing is typed in by hand.</p>
     </div>
+    <div class="card lanes" aria-label="Block rate by lane, E1">
+      <div class="lane">
+        <div class="lane-head"><span>Unsigned request</span><b id="lane-a">…</b></div>
+        <div class="lane-track"><div id="lane-a-bar"></div></div>
+      </div>
+      <div class="lane signed">
+        <div class="lane-head"><span>Same request, validly signed</span><b id="lane-b">…</b></div>
+        <div class="lane-track"><div id="lane-b-bar"></div></div>
+      </div>
+      <div class="callout"><b id="lane-delta">…</b><span id="lane-note">blocked, over the matched pairs</span></div>
+    </div>
+  </div>
+
+  <div class="grid-4">
+    <div class="card kpi">
+      <div class="n" id="k-e1">…</div>
+      <div class="split" title="Origins that blocked only the signed request, against only the unsigned one"><div class="a" id="k-e1-a"></div><div class="b" id="k-e1-b"></div></div>
+      <p>Origins that blocked only the signed twin, against only the unsigned one.</p>
+      <span class="src" id="k-e1-src">E1</span>
+    </div>
+    <div class="card kpi">
+      <div class="n" id="k-e4">…</div>
+      <div class="waffle" id="k-e4-grid" title="Each square is an origin that blocked the signed request again. A filled square would be one that fetched the key."></div>
+      <p>Blocking origins that ever fetched the public key needed to verify the signature.</p>
+      <span class="src">E4 · keyfetch</span>
+    </div>
+    <div class="card kpi">
+      <div class="n" id="k-e6">…</div>
+      <div class="meter" title="Share of admitted operators that publish a behavioural declaration"><div id="k-e6-bar" style="width:0"></div></div>
+      <p>Admitted operators that publish any behavioural declaration.</p>
+      <span class="src">E6 · admitted probe</span>
+    </div>
+    <div class="card kpi">
+      <div class="n" id="k-census">…</div>
+      <div class="meter" title="Share of resolvable hosts that publish a key directory"><div id="k-census-bar" style="width:0"></div></div>
+      <p id="k-census-note">Hosts in the census that publish a key directory.</p>
+      <span class="src">Census · scan</span>
+    </div>
+  </div>
+
+  <div class="banner neutral" id="repro-banner">Checking figures…</div>
+
+  <div>
+    <div class="sec-head"><div><h2>Anatomy of a refusal</h2><p class="sub">What happens to a signed request, step by step, at origins already known to react to signing.</p></div></div>
+    <div class="flow">
+      <div class="step"><span class="k">01 · SIGN</span><h3>Agent signs the request</h3><div class="big">Ed25519</div><p>RFC 9421 signature with <code>Signature-Agent</code>, <code>Signature-Input</code>, <code>Signature</code>.</p></div>
+      <div class="step"><span class="k">02 · MATCH</span><h3>The edge sees one header name</h3><div class="big bad" id="f-alone">…</div><p>blocked for <code>Signature-Input</code> alone (E7). A look-alike name: <b id="f-near">…</b> (E9).</p></div>
+      <div class="step"><span class="k">03 · REFUSE</span><h3>Refused, valid or not</h3><div class="big bad" id="f-full">…</div><p>blocked with a full valid signature, no different from the header alone (p = <span id="f-p">…</span>).</p></div>
+      <div class="step"><span class="k">04 · NEVER VERIFIED</span><h3>The key is never fetched</h3><div class="big zero" id="f-fetch">…</div><p>key-directory fetches from <span id="f-hosts">…</span> origins that blocked again (E4).</p></div>
+    </div>
+    <div class="flow-foot"><span>The same request with no signature headers: <b id="f-none">…</b> blocked.</span><span>Garbage signature values: <b id="f-garbage">…</b> (E1b).</span><span>A bare RFC 9421 request, no Web Bot Auth: <b id="f-rfc">…</b> (E10).</span></div>
+  </div>
+
+  <div>
+    <div class="sec-head">
+      <div><h2>Which part of the request triggers the block</h2><p class="sub">Block rate per arm, over origins clean on every arm. Each experiment changes one thing.</p></div>
+      <div class="legend"><span><i class="sw-hot"></i>carries <code>Signature-Input</code></span><span><i class="sw-bar"></i>control or variant</span></div>
+    </div>
+    <div class="grid-2" id="panels"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="panel-head"><h3><span>E6</span>What admitted operators publish</h3><span class="faint small" id="pub-n"></span></div>
+      <div class="rows" id="publish"></div>
+      <p class="faint small" style="margin:14px 0 0">The cryptography is nearly universal. The declarations that would make admission checkable are almost absent.</p>
+    </div>
+    <div class="card">
+      <div class="panel-head"><h3><span>E6</span>Who is admitted</h3><span class="faint small" id="cat-n"></span></div>
+      <div class="rows" id="cats"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="panel-head"><h3><span>Census</span>How rare a key directory is</h3><span class="faint small">linear scale</span></div>
+    <div class="funnel" id="funnel"></div>
+  </div>
+
+  <div>
+    <div class="sec-head"><div><h2>Experiments</h2><p class="sub">Each answers one question. All collected 10–13 September 2026 except E11.</p></div></div>
+    <div class="exps" id="exps"></div>
   </div>
 </section>
 
-<section id="view-checks" class="stack" hidden>
+<!-- ═════════════════════════════ checks ═════════════════════════════ -->
+<section id="view-checks" class="view" hidden>
   <div>
+    <p class="eyebrow">Reproducibility</p>
     <h1>Run the checks</h1>
     <p class="lede">The same checks <code>./run.sh</code> runs. Validation starts local reference origins on ports 18422–18426 and stops them when done.</p>
+  </div>
+  <div class="card" style="display:grid;gap:12px">
     <div class="btns"><button class="btn primary" id="run-all">Run all checks</button><span class="muted small" id="run-all-note"></span></div>
+    <div class="progress"><div id="run-all-prog"></div></div>
   </div>
   <div class="checks" id="checks"></div>
 </section>
 
-<section id="view-lab" class="stack" hidden>
+<!-- ═════════════════════════════ lab ═════════════════════════════ -->
+<section id="view-lab" class="view" hidden>
   <div>
+    <p class="eyebrow">Hands-on</p>
     <h1>Signature lab</h1>
     <p class="lede">Sign a request with a throwaway key, then verify it with the strict reference verifier. Edit or tamper with the headers to see which change breaks verification, and why.</p>
   </div>
   <div class="lab">
-    <div class="card">
+    <div class="card form">
       <label for="lab-url">Target URL <span class="hint">covered by the signature as @authority and @path</span></label>
       <input type="text" id="lab-url" value="https://origin.example/articles/42" spellcheck="false">
       <label for="lab-agent">Signature-Agent <span class="hint">where a verifier would fetch your key</span></label>
@@ -248,7 +447,7 @@ footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
         <button class="btn" id="t-host" title="Present the signature to a different host">Replay on another host</button>
       </div>
     </div>
-    <div class="card">
+    <div class="card form">
       <h2 style="margin:0">Verifier result</h2>
       <div class="verdict idle" id="lab-verdict">Sign a request, then verify it.</div>
       <h2 style="margin:6px 0 0">Signature base</h2>
@@ -259,10 +458,14 @@ footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
   </div>
 </section>
 
-<section id="view-conformance" class="stack" hidden>
+<!-- ═════════════════════════════ conformance ═════════════════════════════ -->
+<section id="view-conformance" class="view" hidden>
   <div>
+    <p class="eyebrow">Instrument validation</p>
     <h1>Conformance matrix</h1>
     <p class="lede">Each case changes exactly one thing about a valid signature. A strict verifier must reject every must-reject case. The lax verifier has four known weaknesses, and the matrix must catch exactly those.</p>
+  </div>
+  <div class="card" style="display:grid;gap:16px">
     <div class="btns">
       <div class="seg" role="group" aria-label="Verifier">
         <button id="m-strict" aria-pressed="true">Strict verifier</button>
@@ -270,8 +473,10 @@ footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
       </div>
       <button class="btn primary" id="m-run">Run matrix</button>
     </div>
+    <p class="summary" id="m-summary"></p>
+    <div class="stackbar" id="m-bar" title="Verdicts across the 19 cases"></div>
+    <div class="legend" id="m-legend"></div>
   </div>
-  <p class="summary" id="m-summary"></p>
   <div class="tablebox">
     <table>
       <thead><tr><th>Case</th><th>Requirement</th><th>Expect</th><th>Verifier said</th><th>Verdict</th></tr></thead>
@@ -280,12 +485,14 @@ footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
   </div>
 </section>
 
-<section id="view-traffic" class="stack" hidden>
+<!-- ═════════════════════════════ traffic ═════════════════════════════ -->
+<section id="view-traffic" class="view" hidden>
   <div>
+    <p class="eyebrow">Load testing</p>
     <h1>Synthetic traffic</h1>
     <p class="lede">Thousands of fake requests, each labelled with the outcome the specification requires: browsers, unsigned scrapers, registered agents, misconfigured agents, impostors, tampering in transit, replays, simultaneous replay bursts and malformed headers. They go to the reference verifier on a local port, and every response is scored.</p>
   </div>
-  <div class="card">
+  <div class="card" style="display:grid;gap:14px">
     <div class="tctl">
       <label for="t-mix">Traffic mix
         <select id="t-mix">
@@ -339,37 +546,39 @@ footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
 
   <div class="banner" id="t-banner" hidden></div>
 
-  <div class="stats four">
-    <div class="stat"><div class="n sm" id="t-done">—</div><p>Requests sent and scored</p><div class="progress"><div id="t-prog"></div></div></div>
-    <div class="stat"><div class="n sm" id="t-rps">—</div><p id="t-rps-note">Requests per second</p></div>
-    <div class="stat"><div class="n sm" id="t-lat">—</div><p id="t-lat-note">Latency, 95th percentile</p></div>
-    <div class="stat" id="t-correct-box"><div class="n sm" id="t-correct">—</div><p id="t-correct-note">Got the required outcome</p></div>
+  <div class="grid-4">
+    <div class="card kpi"><div class="n" id="t-done">—</div><p>Requests sent and scored</p><div class="progress"><div id="t-prog"></div></div></div>
+    <div class="card kpi"><div class="n" id="t-rps">—</div><p id="t-rps-note">Requests per second</p></div>
+    <div class="card kpi"><div class="n" id="t-lat">—</div><p id="t-lat-note">Latency, 95th percentile</p></div>
+    <div class="card kpi" id="t-correct-box"><div class="n" id="t-correct">—</div><p id="t-correct-note">Got the required outcome</p></div>
   </div>
 
   <div>
-    <h2>Requests per second</h2>
-    <div class="legend" aria-hidden="true">
-      <span><i class="s-acc"></i>Accepted, as required</span>
-      <span><i class="s-rej"></i>Rejected, as required</span>
-      <span><i class="s-bad"></i>Wrong outcome or no answer</span>
+    <div class="sec-head">
+      <div><h2>Requests per second</h2><p class="sub">One column per second, stacked by whether the verifier gave the required outcome.</p></div>
+      <div class="legend" aria-hidden="true">
+        <span><i class="s-acc"></i>Accepted, as required</span>
+        <span><i class="s-rej"></i>Rejected, as required</span>
+        <span><i class="s-bad"></i>Wrong outcome or no answer</span>
+      </div>
     </div>
     <div class="chart" id="t-chart"><svg role="img" aria-label="Requests per second, stacked by whether the verifier gave the required outcome"></svg><div class="tip" id="t-tip" hidden></div></div>
   </div>
 
-  <div class="panels">
-    <div class="panel">
+  <div class="grid-2">
+    <div class="card" style="display:grid;gap:12px;align-content:start">
       <h3>Replay bursts</h3>
       <p class="muted small" style="margin:0">One signed request sent several times at the same instant. A correct verifier accepts exactly one copy and rejects the rest as replays.</p>
       <div class="bignums" id="t-bursts"><div><b>—</b><span>bursts sent</span></div></div>
     </div>
-    <div class="panel">
+    <div class="card" style="display:grid;gap:12px;align-content:start">
       <h3>What the verifier answered</h3>
       <div id="t-outcomes"><span class="muted small">No requests yet.</span></div>
     </div>
   </div>
 
   <div>
-    <h2>By kind of traffic</h2>
+    <h2 style="margin-bottom:12px">By kind of traffic</h2>
     <div class="tablebox">
       <table>
         <thead><tr><th>Traffic</th><th>Required outcome</th><th class="num">Requests</th><th>Verifier said</th><th>Result</th></tr></thead>
@@ -381,12 +590,55 @@ footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
   <div id="t-extra"></div>
 </section>
 
+<!-- ═════════════════════════════ research ═════════════════════════════ -->
+<section id="view-research" class="view" hidden>
+  <div>
+    <p class="eyebrow">Beyond the paper</p>
+    <h1>What this project can still find</h1>
+    <p class="lede">Load testing and code review of our own two verifiers found five defects. Each one points at a question nobody has measured. The full write-up, with methods, ethics and sources, is in <code>RESEARCH_AGENDA.md</code>.</p>
+  </div>
+
+  <div>
+    <div class="sec-head">
+      <div><h2>Found in our own instruments</h2><p class="sub">All fixed, each pinned by a test that fails on the old code. No published figure depends on any of them.</p></div>
+      <div class="legend"><span><i class="sw-hot"></i>would have corrupted data</span><span><i class="sw-acc"></i>robustness</span></div>
+    </div>
+    <div class="defects" id="defects"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card" style="display:grid;gap:16px;align-content:start">
+      <div class="panel-head" style="margin:0"><h3><span>E6</span>Rotation readiness</h3><span class="faint small" id="rk-n"></span></div>
+      <div class="donutrow">
+        <svg class="donut" viewBox="0 0 96 96" id="rk-donut-1" role="img" aria-label="Operators publishing a single key"></svg>
+        <div><b id="rk-single">…</b><p class="muted small" style="margin:4px 0 0">publish exactly one key, so a rotation has no overlap. Verifiers holding the old key fail until their caches expire.</p></div>
+      </div>
+      <div class="donutrow">
+        <svg class="donut" viewBox="0 0 96 96" id="rk-donut-2" role="img" aria-label="Operators publishing no key expiry"></svg>
+        <div><b id="rk-noexp">…</b><p class="muted small" style="margin:4px 0 0">publish no <code>exp</code> on any key. Web Bot Auth has no revocation, so a leaked key stays valid until it is removed and every cache expires.</p></div>
+      </div>
+    </div>
+    <div class="card" style="display:grid;gap:12px;align-content:start">
+      <div class="panel-head" style="margin:0"><h3><span>E10</span>Collateral beyond bots</h3><span class="faint small">blocked</span></div>
+      <div class="rows" id="rfc-rows"></div>
+      <p class="muted small" style="margin:4px 0 0">The deny-list catches any RFC 9421 request. Fediverse servers are migrating to RFC 9421, and at least one framework reportedly falls back to the older signature scheme when refused, and remembers it. That predicts a silent downgrade (D2).</p>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-head"><div><h2>Open directions</h2><p class="sub">Ranked by novelty and feasibility. Novelty checked against the paper's related work and a literature search on 4 December 2026.</p></div></div>
+    <div class="dirs" id="dirs"></div>
+  </div>
+</section>
+
 </main>
 <footer class="wrap">Sumit Sagar · Tanishka Sharma · Gautam Bajaj · Netaji Subhas University of Technology. Local demo; the key used here is generated at start-up and never saved.</footer>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const nf = new Intl.NumberFormat("en-US");
+const pct = (n, d, k = 1) => d ? `${(100 * n / d).toFixed(k)}%` : "—";
 
 async function api(path, body) {
   const opts = body === undefined ? {} : {
@@ -398,33 +650,52 @@ async function api(path, body) {
 }
 
 /* ── routing ─────────────────────────────────────────── */
-const VIEWS = ["results", "checks", "lab", "conformance", "traffic"];
+const VIEWS = ["results", "checks", "lab", "conformance", "traffic", "research"];
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "results";
   for (const name of VIEWS) $("view-" + name).hidden = name !== v;
-  document.querySelectorAll("nav a").forEach((a) => {
+  document.querySelectorAll(".tabs a").forEach((a) => {
     if (a.getAttribute("href") === "#" + v) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
   if (v === "conformance" && !$("m-rows").children.length) runMatrix();
   if (v === "traffic") tPoll();
+  window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
 
+function bars(rows, opts = {}) {
+  const max = opts.max ?? Math.max(1, ...rows.map((r) => r.value));
+  return rows.map((r) => `
+    <div class="row${opts.wide ? " wide" : ""}" title="${esc(r.title || `${r.label}: ${r.text ?? r.value}`)}">
+      <span class="l${opts.mono ? " m" : ""}">${esc(r.label)}</span>
+      <div class="track"><div class="fill ${r.cls || ""}" data-w="${Math.max(r.value ? 0.6 : 0, 100 * r.value / max)}"></div></div>
+      <span class="v">${esc(r.text ?? nf.format(r.value))}</span></div>`).join("");
+}
+function grow(root) {
+  requestAnimationFrame(() => root.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; }));
+}
+
 /* ── results ─────────────────────────────────────────── */
 const EXPERIMENTS = [
-  ["Census", "How widely is the protocol deployed?", (f) => `${f["Census:operators found"]} operators in ${f["Census:resolvable"]} resolvable hosts (${f["Census:density"]})`, "scan.py"],
+  ["Census", "How widely is the protocol deployed?", (f) => `${f["Census:operators found"]} operators in ${nf.format(f["Census:resolvable"])} resolvable hosts (${f["Census:density"]})`, "scan.py"],
   ["E1", "Does signing change access?", (f) => `${f["E1:discordant b : c"]} against the signer, p = ${f["E1:exact p"]}`, "differential.py"],
-  ["E1b", "Is the cryptography checked?", (f) => `garbage values ${f["E1b:garbage values"]} vs valid ${f["E1b:valid signature"]}; decoys ${f["E1b:decoy headers"]}`, "confound.py"],
+  ["E1b", "Is the cryptography checked?", (f) => `Garbage values ${f["E1b:garbage values"]} vs valid ${f["E1b:valid signature"]}; decoys ${f["E1b:decoy headers"]}`, "confound.py"],
   ["E4", "Does any origin fetch the key?", (f) => `${f["E4:counter delta"]} key fetches; ${f["E4:blocked again"]} blocked again`, "keyfetch.py"],
   ["E5", "What does the HTTP 402 charge?", (f) => `${f["E5:signed-arm only"]} of ${f["E5:origins returning 402"]} are one publisher; a mailto:, no price`, "tollbooth.py"],
   ["E6", "What do admitted operators declare?", (f) => `${f["E6:behavioural declarations"]} behavioural declarations; Ed25519 ${f["E6:Ed25519"]}`, "admitted_probe.py"],
   ["E7", "Which header is the trigger?", (f) => `Signature-Input alone ${f["E7:Signature-Input alone"]} vs full ${f["E7:full valid signature"]}`, "decompose.py"],
   ["E8", "Does it replicate from another network?", (f) => `${f["E8:unsigned blocked"]} → ${f["E8:signed blocked"]}, ${f["E8:reversals (c)"]} reversals`, "vantage_edge.py"],
-  ["E9", "Exact name, or a heuristic?", (f) => `exact ${f["E9:exact name"]}; X-Signature-Input ${f["E9:X-Signature-Input"]}`, "nearmiss.py"],
-  ["E10", "Web Bot Auth only, or all of RFC 9421?", (f) => `untagged ${f["E10:bare RFC 9421"]}; webhook shape ${f["E10:webhook shape"]}`, "rfc9421_scope.py"],
-  ["E11", "Does a draft-01-conformant signature change it?", () => "not yet run", "agentcover.py"],
+  ["E9", "Exact name, or a heuristic?", (f) => `Exact ${f["E9:exact name"]}; X-Signature-Input ${f["E9:X-Signature-Input"]}`, "nearmiss.py"],
+  ["E10", "Web Bot Auth only, or all of RFC 9421?", (f) => `Untagged ${f["E10:bare RFC 9421"]}; webhook shape ${f["E10:webhook shape"]}`, "rfc9421_scope.py"],
+  ["E11", "Does a draft-01-conformant signature change it?", () => "Script ready; not yet run", "agentcover.py", "ready"],
 ];
+const CATEGORY = {AI_ASSISTANT: "AI assistant", MONITORING_AND_ANALYTICS: "Monitoring & analytics", AI_CRAWLER: "AI crawler",
+  SECURITY: "Security", SEARCH_ENGINE_CRAWLER: "Search crawler", AGGREGATOR: "Aggregator", AI_SEARCH: "AI search",
+  SEARCH_ENGINE_OPTIMIZATION: "SEO", ACADEMIC_RESEARCH: "Academic research", SOCIAL_MEDIA_MARKETING: "Social media",
+  PAGE_PREVIEW: "Page preview", OTHER: "Other"};
+const frac = (s) => { const [a, b] = String(s).split("/").map(Number); return [a, b]; };
+let RES = null;
 
 async function loadResults() {
   let d;
@@ -434,37 +705,95 @@ async function loadResults() {
     $("repro-banner").textContent = "Could not read results/: " + d.error;
     return;
   }
-  const h = d.headline;
-  const [b, c] = h.e1.split(":").map((s) => s.trim());
-  $("h-e1").innerHTML = `${esc(b)}<span> : </span>${esc(c)}`;
-  $("h-e1-src").textContent = `E1 · ${h.e1_pairs} matched pairs · p = ${h.e1_p}`;
-  $("h-e4").innerHTML = `${esc(h.e4_fetches)}<span> of </span>${esc(h.e4_hosts)}`;
-  const [k, n] = h.e6.split("/");
-  $("h-e6").innerHTML = `${esc(k)}<span> of </span>${esc(n)}`;
+  RES = d;
+  const f = d.figures, ins = d.insights;
+
+  // hero lanes
+  const pairs = Number(f["E1:clean pairs"]), a = Number(f["E1:arm A blocked"]), b = Number(f["E1:arm B blocked"]);
+  $("lane-a").textContent = pct(a, pairs);
+  $("lane-b").textContent = pct(b, pairs);
+  $("lane-a-bar").dataset.w = 100 * a / pairs / 0.25;    // the track runs 0–25%, stated in the note
+  $("lane-b-bar").dataset.w = 100 * b / pairs / 0.25;
+  $("lane-delta").textContent = f["E1:paired difference"];
+  $("lane-note").textContent = `more blocking when signed, over ${nf.format(pairs)} matched pairs. Bars run from 0 to 25%.`;
+
+  // KPI tiles
+  const [bb, cc] = f["E1:discordant b : c"].split(":").map((s) => Number(s.trim()));
+  $("k-e1").innerHTML = `${bb}<span> : </span>${cc}`;
+  $("k-e1-a").style.flex = String(bb); $("k-e1-b").style.flex = String(cc);
+  $("k-e1-src").textContent = `E1 · p = ${f["E1:exact p"]}`;
+  const [again, probed] = frac(f["E4:blocked again"]);
+  const fetched = Number(f["E4:counter delta"]);
+  $("k-e4").innerHTML = `${fetched}<span> of ${again}</span>`;
+  $("k-e4-grid").innerHTML = Array.from({length: again}, (_, i) => `<i${i < fetched ? ' class="on"' : ""}></i>`).join("");
+  const [beh, n6] = frac(f["E6:behavioural declarations"]);
+  $("k-e6").innerHTML = `${beh}<span> of ${n6}</span>`;
+  $("k-e6-bar").dataset.w = 100 * beh / n6;
+  const c = ins.census;
+  $("k-census").innerHTML = `${c.found}<span> of ${nf.format(c.resolvable)}</span>`;
+  $("k-census-bar").dataset.w = Math.max(0.6, 100 * c.found / c.resolvable);
+  $("k-census-note").textContent = `Resolvable hosts that publish a key directory (${f["Census:density"]}).`;
 
   const all = d.checks_ok === d.checks_total;
   $("repro-banner").className = "banner" + (all ? "" : " bad");
   $("repro-banner").innerHTML = all
-    ? `All ${d.checks_total} published figures reproduce from the committed data. <a href="#checks">See the checks</a>`
+    ? `All ${d.checks_total} published figures reproduce from the committed data. <a href="#checks">Run the checks</a>`
     : `${d.checks_total - d.checks_ok} of ${d.checks_total} figures do not match the paper. <a href="#checks">Open the checks</a>`;
 
+  // anatomy
+  $("f-alone").textContent = f["E7:Signature-Input alone"];
+  $("f-full").textContent = f["E7:full valid signature"];
+  $("f-p").textContent = f["E7:C vs E exact p"];
+  $("f-near").textContent = f["E9:X-Signature-Input"];
+  $("f-fetch").textContent = String(fetched);
+  $("f-hosts").textContent = String(again);
+  $("f-none").textContent = f["E7:nothing sent"];
+  $("f-garbage").textContent = f["E1b:garbage values"];
+  $("f-rfc").textContent = f["E10:bare RFC 9421"];
+
+  // header decomposition panels
   $("panels").innerHTML = d.panels.map((p) => `
-    <div class="panel">
-      <h3><span>${esc(p.id)}</span>${esc(p.title)}</h3>
-      ${p.arms.map((a) => `
-        <div class="row"><span class="l">${esc(a.label)}</span>
-          <div class="track"><div class="fill${p.hot.includes(a.key) ? " hot" : ""}" style="width:${a.rate}%"></div></div>
-          <span class="v">${a.rate.toFixed(2)}%</span></div>`).join("")}
-      <span class="muted small">n = ${p.n} origins clean on every arm</span>
+    <div class="card">
+      <div class="panel-head"><h3><span>${esc(p.id)}</span>${esc(p.title)}</h3><span class="faint small">n = ${p.n}</span></div>
+      <div class="rows">${bars(p.arms.map((x) => ({label: x.label, value: x.rate, text: `${x.rate.toFixed(2)}%`,
+        cls: p.hot.includes(x.key) ? "hot" : "", title: `${x.label}: ${x.blocked} of ${p.n} blocked (${x.rate.toFixed(2)}%)`})), {max: 100})}</div>
     </div>`).join("");
 
-  $("exp-rows").innerHTML = EXPERIMENTS.map(([id, q, r, s]) =>
-    `<tr><td><span class="id">${id}</span></td><td>${esc(q)}</td><td>${esc(r(d.figures))}</td><td class="mono muted">${s}</td></tr>`).join("");
+  // E6 publish + categories
+  const n = ins.with_keys;
+  const [media] = frac(f["E6:conformant media type"]), [ed] = frac(f["E6:Ed25519"]), [purpose] = frac(f["E6:publishes a purpose"]);
+  $("pub-n").textContent = `n = ${n} directories with keys`;
+  const pubRow = (label, v, cls) => ({label, value: v, text: `${v}/${n}`, cls, title: `${label}: ${v} of ${n} (${pct(v, n)})`});
+  $("publish").innerHTML =
+    `<div class="group-label">What the draft requires</div>` +
+    bars([pubRow("Ed25519 keys", ed, "acc"), pubRow("Defined media type", media, "acc")], {max: n}) +
+    `<div class="group-label">What would make admission checkable</div>` +
+    bars([pubRow("Key validity window (exp)", ins.with_exp, "acc"), pubRow("Declares a purpose", purpose, "acc"),
+          pubRow("Behavioural declarations", beh, "acc")], {max: n});
+  $("cat-n").textContent = `n = ${ins.admitted} admitted bots`;
+  const top = ins.categories.slice(0, 7), rest = ins.categories.slice(7).reduce((s, [, v]) => s + v, 0);
+  const catRows = top.map(([k, v]) => ({label: CATEGORY[k] || k, value: v, cls: k === "AI_ASSISTANT" ? "acc" : ""}));
+  if (rest) catRows.push({label: "Five smaller categories", value: rest});
+  $("cats").innerHTML = bars(catRows);
+
+  // census funnel
+  const fn = [["Distinct hosts scanned", c.distinct, ""], ["Resolvable", c.resolvable, ""], ["Publish a key directory", c.found, "hot"]];
+  $("funnel").innerHTML = fn.map(([t, v, cls]) => `
+    <div class="fn" title="${esc(t)}: ${nf.format(v)}"><div class="t"><b>${nf.format(v)}</b>${esc(t)}</div>
+      <div class="track"><div class="fill ${cls}" data-w="${Math.max(0.4, 100 * v / c.distinct)}"></div></div></div>`).join("");
+
+  // experiments
+  $("exps").innerHTML = EXPERIMENTS.map(([id, q, r, s, st]) => `
+    <div class="exp"><div class="exp-top"><span class="id">${id}</span><span class="chip ${st === "ready" ? "warn" : "ok"}">${st === "ready" ? "Ready" : "Collected"}</span></div>
+      <h3>${esc(q)}</h3><p>${esc(r(f))}</p><span class="script">${s}</span></div>`).join("");
+
+  grow(document);
+  renderResearch();
 }
 
 /* ── checks ──────────────────────────────────────────── */
 const CHECKS = [
-  ["tests", "Unit tests", "RFC 9421 and draft-01 test vectors, directory parsing, the verifier under synthetic load."],
+  ["tests", "Unit tests", "Test vectors, directory parsing, the verifier under load, honeypot key binding."],
   ["validate", "Validate the instrument", "Positive and negative controls against local reference origins."],
   ["reproduce", "Reproduce every figure", "Recompute each published number from results/ and compare."],
   ["verify_e1", "Verify the E1 headline", "7,267 matched pairs and the exact McNemar test."],
@@ -475,6 +804,7 @@ function renderChecks() {
   $("checks").innerHTML = CHECKS.map(([id, name, desc]) => `
     <div class="check" id="c-${id}">
       <div class="check-head">
+        <span class="dot" id="c-${id}-dot"></span>
         <div><b>${name}</b><span class="muted">${desc}</span></div>
         <span class="chip idle" id="c-${id}-chip">Not run</span>
         <button class="btn" id="c-${id}-btn">Run</button>
@@ -485,17 +815,18 @@ function renderChecks() {
 }
 
 async function runCheck(id) {
-  const chip = $(`c-${id}-chip`), btn = $(`c-${id}-btn`), body = $(`c-${id}-body`);
-  chip.className = "chip run"; chip.textContent = "Running"; btn.disabled = true;
+  const chip = $(`c-${id}-chip`), btn = $(`c-${id}-btn`), body = $(`c-${id}-body`), dot = $(`c-${id}-dot`);
+  chip.className = "chip run"; chip.textContent = "Running"; btn.disabled = true; dot.className = "dot run";
   let r;
   try { r = await api(`/api/check/${id}`, {}); } catch (e) { r = {ok: false, output: String(e)}; }
   btn.disabled = false;
   chip.className = "chip " + (r.busy ? "idle" : r.ok ? "ok" : "bad");
+  dot.className = "dot " + (r.busy ? "" : r.ok ? "ok" : "bad");
   chip.textContent = r.busy ? "Busy" : (r.ok ? "Passed" : "Failed") + (r.seconds ? ` · ${r.seconds}s` : "");
   let html = "";
   if (r.checks) {
     html += `<div class="tablebox" style="margin-top:4px"><table><thead><tr><th>Group</th><th>Figure</th><th class="num">Computed</th><th class="num">Published</th><th></th></tr></thead><tbody>` +
-      r.checks.map((c) => `<tr><td class="id">${esc(c.group)}</td><td>${esc(c.label)}</td><td class="num">${esc(c.got)}</td><td class="num">${esc(c.want)}</td><td><span class="chip ${c.ok ? "ok" : "bad"}">${c.ok ? "match" : "mismatch"}</span></td></tr>`).join("") +
+      r.checks.map((x) => `<tr><td><span class="id">${esc(x.group)}</span></td><td>${esc(x.label)}</td><td class="num">${esc(x.got)}</td><td class="num">${esc(x.want)}</td><td><span class="chip ${x.ok ? "ok" : "bad"}">${x.ok ? "match" : "mismatch"}</span></td></tr>`).join("") +
       `</tbody></table></div>`;
   } else {
     html += `<details${r.ok ? "" : " open"}><summary>Output</summary><pre class="out">${esc(r.output)}</pre></details>`;
@@ -506,10 +837,13 @@ async function runCheck(id) {
 
 $("run-all").addEventListener("click", async () => {
   $("run-all").disabled = true;
-  let passed = 0;
+  let passed = 0, done = 0;
+  $("run-all-prog").style.width = "0%";
   for (const [id] of CHECKS) {
-    $("run-all-note").textContent = `Running ${CHECKS.findIndex((c) => c[0] === id) + 1} of ${CHECKS.length}…`;
+    $("run-all-note").textContent = `Running ${done + 1} of ${CHECKS.length}…`;
     if (await runCheck(id)) passed++;
+    done++;
+    $("run-all-prog").style.width = `${100 * done / CHECKS.length}%`;
   }
   $("run-all").disabled = false;
   $("run-all-note").textContent = `${passed} of ${CHECKS.length} passed.`;
@@ -538,7 +872,8 @@ const REASONS = {
   expired: "The signature's expires time has passed.",
   nonce_replayed: "This nonce was already accepted once. Replays are rejected.",
   covered_component_missing: "A covered component is missing from the request.",
-  malformed_signature_input: "Signature-Input could not be parsed.",
+  unsupported_component: "The signature covers a component this verifier does not support.",
+  malformed_signature_input: "Signature-Input could not be parsed, or a parameter has the wrong type.",
   malformed_signature: "Signature could not be parsed.",
   no_signature: "The request carries no signature.",
 };
@@ -593,6 +928,7 @@ $("m-lax").addEventListener("click", () => setMode(true));
 $("m-run").addEventListener("click", () => runMatrix());
 
 const VERDICT = {ok: ["ok", "Conforms"], finding: ["bad", "Finding"], broken: ["bad", "Control failed"], policy: ["policy", "Policy"], skipped: ["skipped", "Skipped"]};
+const VERDICT_COLOR = {ok: "var(--good)", finding: "var(--bad)", broken: "var(--bad)", policy: "var(--bar)", skipped: "var(--line)"};
 
 async function runMatrix() {
   $("m-run").disabled = true;
@@ -604,15 +940,19 @@ async function runMatrix() {
     ? `Lax verifier, with weaknesses: ${r.weaknesses.map(esc).join("; ")}. The matrix found <b class="bad">${f.length}</b>: ${f.map((x) => `<code>${esc(x)}</code>`).join(", ") || "none"}. The tag weakness shows up only in the policy rows, which are recorded rather than scored.`
     : (f.length ? `<b class="bad">${f.length} finding(s)</b> against the strict verifier: ${f.map(esc).join(", ")}.`
                 : `<b class="ok">0 findings.</b> The strict verifier accepted the control and rejected all ${must} must-reject cases.`);
+  const counts = {};
+  for (const x of r.rows) counts[x.verdict] = (counts[x.verdict] || 0) + 1;
+  const order = ["ok", "finding", "broken", "policy", "skipped"].filter((k) => counts[k]);
+  $("m-bar").innerHTML = order.map((k) => `<div style="flex-grow:${counts[k]};background:${VERDICT_COLOR[k]}" title="${VERDICT[k][1]}: ${counts[k]}"></div>`).join("");
+  $("m-legend").innerHTML = order.map((k) => `<span><i style="background:${VERDICT_COLOR[k]}"></i>${VERDICT[k][1]} ${counts[k]}</span>`).join("");
   $("m-rows").innerHTML = r.rows.map((x) => {
     const [cls, label] = VERDICT[x.verdict] || ["idle", x.verdict];
     const said = x.outcome === "rejected" ? `rejected · <span class="mono">${esc(x.reason)}</span>` : esc(x.outcome);
-    return `<tr><td><span class="mono" title="${esc(x.rationale)}">${esc(x.case)}</span></td><td class="mono muted">${esc(x.requirement)}</td><td>${esc(x.expectation)}</td><td>${said}</td><td><span class="chip ${cls}">${label}</span></td></tr>`;
+    return `<tr><td><span class="mono" title="${esc(x.rationale)}">${esc(x.case)}</span></td><td class="mono faint">${esc(x.requirement)}</td><td>${esc(x.expectation)}</td><td>${said}</td><td><span class="chip ${cls}">${label}</span></td></tr>`;
   }).join("");
 }
 
 /* ── synthetic traffic ───────────────────────────────── */
-const nf = new Intl.NumberFormat("en-US");
 const MIX_NOTE = {
   realistic: "Mostly browsers and unsigned scrapers, about a sixth signed agents, a few percent hostile.",
   attack: "An origin under attack: every hostile kind well represented.",
@@ -675,10 +1015,10 @@ function tRender(s) {
   const l = s.latency_ms, ms = (v) => v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
   $("t-lat").innerHTML = `${ms(l.p95)}<span> ms</span>`;
   $("t-lat-note").textContent = `95th percentile · p50 ${ms(l.p50)} · p99 ${ms(l.p99)} ms`;
-  const pct = s.done ? (100 * s.matched / s.done) : 0;
-  $("t-correct").textContent = s.done ? `${pct === 100 ? "100" : pct.toFixed(2)}%` : "—";
+  const p = s.done ? (100 * s.matched / s.done) : 0;
+  $("t-correct").textContent = s.done ? `${p === 100 ? "100" : p.toFixed(2)}%` : "—";
   $("t-correct-note").textContent = `${nf.format(s.mismatched)} wrong · ${nf.format(s.crash_count)} unanswered`;
-  $("t-correct-box").className = "stat" + (!s.done ? "" : (c.lax ? (s.mismatched ? " bad" : "") : (s.mismatched || s.crash_count ? " bad" : " good")));
+  $("t-correct-box").className = "card kpi" + (!s.done ? "" : (c.lax ? (s.mismatched ? " stat-bad" : "") : (s.mismatched || s.crash_count ? " stat-bad" : " stat-good")));
 
   const b = $("t-banner");
   if (s.passed === null || s.passed === undefined) b.hidden = true;
@@ -702,18 +1042,17 @@ function tRender(s) {
     <div><b>${nf.format(s.nonce_cache)}</b><span>nonces held now</span></div>`;
 
   const outs = Object.entries(s.outcomes);
-  const top = Math.max(1, ...outs.map(([, n]) => n));
-  $("t-outcomes").innerHTML = outs.length ? outs.map(([o, n]) => `
-    <div class="row wide"><span class="l">${esc(o)}</span>
-      <div class="track"><div class="fill${o === "accepted" ? " good" : (o === "crash" || o === "no_response") ? " hot" : ""}" style="width:${100 * n / top}%"></div></div>
-      <span class="v">${nf.format(n)}</span></div>`).join("") : `<span class="muted small">No requests yet.</span>`;
+  $("t-outcomes").innerHTML = outs.length
+    ? bars(outs.map(([o, n]) => ({label: o, value: n, cls: o === "accepted" ? "good" : (o === "crash" || o === "no_response") ? "hot" : ""})), {mono: true, wide: true})
+    : `<span class="muted small">No requests yet.</span>`;
+  grow($("t-outcomes"));
 
   tRows(s.kinds);
   drawChart(s.timeline);
 
   let extra = "";
   const crashes = Object.entries(s.crashes || {}), server = Object.entries(s.server_exceptions || {});
-  if (crashes.length || server.length) extra += `<div class="panel" style="margin-bottom:16px"><h3>Requests the verifier did not answer</h3><p class="muted small" style="margin:0">In process, the verifier raised an exception instead of rejecting. Over HTTP the connection ended without a response; lines marked "raised in the server" say why.</p><pre class="out">${esc([...crashes.map(([m, n]) => `×${n}  ${m}`), ...server.map(([m, n]) => `×${n}  raised in the server: ${m}`)].join("\n"))}</pre></div>`;
+  if (crashes.length || server.length) extra += `<div class="card" style="margin-bottom:16px;display:grid;gap:8px"><h3>Requests the verifier did not answer</h3><p class="muted small" style="margin:0">In process, the verifier raised an exception instead of rejecting. Over HTTP the connection ended without a response; lines marked "raised in the server" say why.</p><pre class="out">${esc([...crashes.map(([m, n]) => `×${n}  ${m}`), ...server.map(([m, n]) => `×${n}  raised in the server: ${m}`)].join("\n"))}</pre></div>`;
   if (s.examples && s.examples.length) extra += `<details class="check"><summary>${s.examples.length} example${s.examples.length === 1 ? "" : "s"} of a wrong outcome</summary><pre class="out">${esc(s.examples.map((e) =>
     `${e.kind}${e.variant ? " / " + e.variant : ""}  GET ${e.path}\n  expected ${e.expected}\n  got      ${e.got}${e.detail ? "  (" + e.detail + ")" : ""}\n` +
     Object.entries(e.headers).map(([k, v]) => `  ${k}: ${v}`).join("\n")).join("\n\n"))}</pre></details>`;
@@ -728,7 +1067,7 @@ function tRows(kinds) {
     const variants = Object.entries(k.variants || {});
     const wrong = k.count - k.matched;
     const chip = !k.count ? `<span class="chip idle">—</span>` : wrong ? `<span class="chip bad">${nf.format(wrong)} wrong</span>` : `<span class="chip ok">Match</span>`;
-    html += `<tr><td>${esc(k.label)}<br><span class="mono muted small">${esc(k.name)}</span></td>
+    html += `<tr><td>${esc(k.label)}<br><span class="mono faint small">${esc(k.name)}</span></td>
       <td class="mono small">${esc(k.expect)}</td><td class="num">${k.count ? nf.format(k.count) : "—"}</td>
       <td class="small">${said || "—"}${variants.length ? `<ul class="variants">${variants.map(([v, n]) => `<li>${esc(v)} ×${nf.format(n)}</li>`).join("")}</ul>` : ""}</td>
       <td>${chip}</td></tr>`;
@@ -751,7 +1090,7 @@ function segment(cls, x, yTop, w, h, round) {
 
 function drawChart(tl) {
   const box = $("t-chart"), svg = box.querySelector("svg");
-  const W = Math.max(320, box.clientWidth - 24), H = 240, L = 46, R = 6, T = 10, B = 24;
+  const W = Math.max(320, box.clientWidth - 28), H = 240, L = 46, R = 6, T = 10, B = 24;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.setAttribute("height", H);
   if (!tl || !tl.length) {
@@ -763,7 +1102,7 @@ function drawChart(tl) {
   const total = (r) => r.accepted + r.rejected + r.wrong;
   const max = Math.max(1, ...tl.map(total)), step = niceStep(max / 4), top = Math.ceil(max / step) * step;
   const y = (v) => T + (H - T - B) * (1 - v / top);
-  let out = `<rect class="hl" id="t-hl" x="0" y="${T}" width="${slot}" height="${H - T - B}" visibility="hidden"/>`;
+  let out = `<rect class="hl" id="t-hl" x="0" y="${T}" width="${slot}" height="${H - T - B}" rx="4" visibility="hidden"/>`;
   for (let v = 0; v <= top + 1e-9; v += step)
     out += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${compact(v)}</text>`;
   const every = slots <= 30 ? 5 : slots <= 60 ? 10 : 15;
@@ -794,9 +1133,9 @@ function tShowTip(i) {
     <i class="s-rej"></i>Rejected, as required: ${nf.format(r.rejected)}<br>
     <i class="s-bad"></i>Wrong outcome or no answer: ${nf.format(r.wrong)}`;
   tip.hidden = false;
-  const box = $("t-chart"), left = 12 + x + tGeom.slot + 8;
+  const box = $("t-chart"), left = 14 + x + tGeom.slot + 8;
   tip.style.top = "16px";
-  tip.style.left = (left + tip.offsetWidth > box.clientWidth ? Math.max(0, 12 + x - tip.offsetWidth - 8) : left) + "px";
+  tip.style.left = (left + tip.offsetWidth > box.clientWidth ? Math.max(0, 14 + x - tip.offsetWidth - 8) : left) + "px";
 }
 $("t-chart").addEventListener("mousemove", (e) => {
   if (!tGeom) return;
@@ -808,7 +1147,103 @@ $("t-chart").addEventListener("mousemove", (e) => {
 $("t-chart").addEventListener("mouseleave", () => { tHover = null; tShowTip(-1); });
 window.addEventListener("resize", () => { if (tLast && tLast.timeline) drawChart(tLast.timeline); });
 
+/* ── research ────────────────────────────────────────── */
+const DEFECTS = [
+  ["Honeypot", "hot", "Cross-directory key confusion",
+   "Keys were cached by keyid alone. After one honest request from its own directory, a signer could name any operator and be logged as verified under that name.",
+   "An attribution forgery in the instrument built to attribute robots.txt violations to verified identities.",
+   "Keys looked up by (directory, keyid)", "test_honeypot_resolution.py"],
+  ["Reference verifier", "hot", "Replay race under concurrency",
+   "The nonce was checked early and recorded late. Copies of one signed request sent together were all accepted, up to six of six.",
+   "35 of 42 bursts let more than one copy in, in process; 10 of 40 over HTTP.",
+   "Check and record in one locked step; the cache drops expired nonces", "test_traffic.py"],
+  ["Honeypot", "acc", "Unfenced Signature-Agent fetches",
+   "Fetched whatever the client named: any scheme, private and link-local addresses, redirects followed, no size or rate limit.",
+   "A public server fetching attacker-chosen URLs (SSRF and amplification).",
+   "https only, public addresses, no redirects, size, key, time and rate caps", "test_honeypot_resolution.py"],
+  ["Reference verifier", "acc", "Text where a timestamp belongs",
+   "A non-integer created or expires raised TypeError instead of a rejection.",
+   "Over HTTP the connection dropped with no answer.",
+   "Rejected: malformed_signature_input", "test_traffic.py"],
+  ["Reference verifier", "acc", "Unknown covered component",
+   "A component such as \"@bogus\" raised ValueError.",
+   "Same: no answer, no reason.",
+   "Rejected: unsupported_component", "test_traffic.py"],
+];
+const DIRECTIONS = [
+  {rank: "D1", title: "Audit the verifiers origins actually deploy",
+   q: "Do open-source and vendor Web Bot Auth verifiers bind keys to the named directory, reject concurrent replays atomically, fence Signature-Agent fetches, and survive malformed input?",
+   why: "The threat classes are known: the draft warns about Signature-Agent fetches, and guidance says to look keys up by (URL, keyid). How many implementations get them right has never been measured. We found no published work on replay atomicity.",
+   built: ["testbed/traffic.py", "wba/mutations.py", "test_honeypot_resolution.py"],
+   next: "Wrap each library in a 30-line loopback server; add cross-directory, SSRF-canary and oversized-directory kinds.",
+   cost: "Offline", effort: "2–3 weeks"},
+  {rank: "D2", title: "Bot deny-lists as a downgrade attack on the fediverse",
+   q: "Does CDN filtering of Signature-Input push ActivityPub servers from RFC 9421 back to the older draft-cavage signatures, and does the fallback stick?",
+   why: "E10 shows RFC 9421 requests refused at about 95% of origins that react to signing. Fedify reportedly falls back on rejection and remembers the result, and Mastodon reportedly accepts RFC 9421 since 4.5. No one has connected the two.",
+   built: ["E9 · exact-name match", "E10 · RFC 9421 scope", "rfc9421_scope.py"],
+   next: "Offline first: a local proxy that refuses Signature-Input, in front of a local Fedify or Mastodon recipient.",
+   cost: "Offline → own infra", effort: "days → 4–6 weeks"},
+  {rank: "D3", title: "Key rotation rate and the revocation gap",
+   q: "How often do admitted operators rotate keys, and how long does a leaked key stay valid, given single-key directories, missing exp and cache lifetimes?",
+   why: "FINDINGS.md records that validity windows are rare. The first rotation rate, and a per-operator revocation window, would be new.",
+   built: ["admitted_probe.py", "E6 · 82 directories"],
+   next: "Re-probe the 82 directories (one public GET each) and compare thumbprints with 13 September.",
+   cost: "Same footprint as E6", effort: "days"},
+  {rank: "D4", title: "The signature as a cross-site identifier",
+   q: "For user-driven agents, what does a stable keyid let sites link, and what did operators trade away by publishing one key?",
+   why: "The draft treats identity as the operator's. No measurement or analysis we found asks what it reveals about the users behind an agent.",
+   built: ["E6 · key counts", "E6 · categories"],
+   next: "A threat model plus the D3 longitudinal data; pairs well with D3.",
+   cost: "Analysis", effort: "1–2 weeks"},
+];
+
+function donut(id, value, total, bad) {
+  const r = 38, C = 2 * Math.PI * r, frac = total ? value / total : 0;
+  $(id).innerHTML = `<circle class="bg" cx="48" cy="48" r="${r}" fill="none" stroke-width="10"/>
+    <circle class="fg${bad ? " bad" : ""}" cx="48" cy="48" r="${r}" fill="none" stroke-width="10" stroke-linecap="round"
+      stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 48 48)"/>
+    <text x="48" y="54" text-anchor="middle">${Math.round(100 * frac)}%</text>`;
+}
+
+function renderResearch() {
+  $("defects").innerHTML = DEFECTS.map(([inst, sev, title, what, impact, fix, test], i) => `
+    <div class="defect" style="border-left:3px solid var(${sev === "hot" ? "--bad" : "--accent"})">
+      <span class="num">0${i + 1}</span>
+      <div><h3>${esc(title)}</h3><p>${esc(what)}</p></div>
+      <div><span class="lbl">Impact</span><p>${esc(impact)}</p></div>
+      <div><span class="lbl">Fix</span><p>${esc(fix)}</p><p class="mono faint" style="font-size:.72rem;margin-top:4px">${esc(test)}</p></div>
+      <div style="display:grid;gap:6px;justify-items:end"><span class="chip ok">Fixed</span><span class="chip idle">${esc(inst)}</span></div>
+    </div>`).join("");
+  $("dirs").innerHTML = DIRECTIONS.map((d) => `
+    <div class="card dir">
+      <div class="dir-top"><span class="rank">${d.rank}</span><span class="chip ${d.cost === "Offline" ? "ok" : "acc"}">${esc(d.cost)} · ${esc(d.effort)}</span></div>
+      <h3>${esc(d.title)}</h3>
+      <p>${esc(d.q)}</p>
+      <dl>
+        <div><dt>Why it is new</dt><dd>${esc(d.why)}</dd></div>
+        <div><dt>Already built</dt><dd class="tags">${d.built.map((b) => `<code>${esc(b)}</code>`).join("")}</dd></div>
+        <div><dt>Next step</dt><dd>${esc(d.next)}</dd></div>
+      </dl>
+    </div>`).join("");
+  if (!RES) return;
+  const ins = RES.insights, f = RES.figures, n = ins.with_keys;
+  $("rk-n").textContent = `n = ${n} directories with keys`;
+  $("rk-single").textContent = `${ins.single_key} of ${n}`;
+  $("rk-noexp").textContent = `${n - ins.with_exp} of ${n}`;
+  donut("rk-donut-1", ins.single_key, n, false);
+  donut("rk-donut-2", n - ins.with_exp, n, true);
+  const v = (k) => parseFloat(f[k]);
+  $("rfc-rows").innerHTML = bars([
+    {label: "Nothing sent", value: v("E7:nothing sent"), text: f["E7:nothing sent"]},
+    {label: "Web Bot Auth signature", value: v("E7:full valid signature"), text: f["E7:full valid signature"], cls: "hot"},
+    {label: "Bare RFC 9421, no tag", value: v("E10:bare RFC 9421"), text: f["E10:bare RFC 9421"], cls: "hot"},
+    {label: "Webhook / API shape", value: v("E10:webhook shape"), text: f["E10:webhook shape"], cls: "hot"},
+  ], {max: 100});
+  grow($("view-research"));
+}
+
 renderChecks();
+renderResearch();
 route();
 loadResults();
 </script>
