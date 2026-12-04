@@ -26,6 +26,7 @@ wba-keyfetch/0.x        one signed GET /
 wba-tollbooth/0.x       GET / , unsigned then signed
 wba-decompose/0.x       GET / with one protocol header at a time
 wba-admitted-probe/0.x  one GET to a key directory a service already publishes
+wba-agentcover/0.x      GET / with four signature variants (draft-01 conformance check)
 
   (+https://sumit-sagar.github.io/signed-lane/; academic measurement;
    contact / opt out: sumit.sagar.ug23@nsut.ac.in)
@@ -117,6 +118,6 @@ publish the method, and honour every exclusion request without argument.
 
 ---
 
-*Last updated: 14 September 2026. This page is revised whenever the
+*Last updated: 3 December 2026. This page is revised whenever the
 measurements change; earlier versions understated the number of requests per
 host, and that is corrected above.*

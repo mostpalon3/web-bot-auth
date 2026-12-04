@@ -23,7 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from wba.keys import SigningKey  # noqa: E402
 from wba.mutations import CASES  # noqa: E402
-from wba.signature import Request, SigParams  # noqa: E402
+from wba.signature import (DEFAULT_COMPONENTS, Request, SigParams,  # noqa: E402
+                           agent_component)
 
 RESULTS = Path("results")
 
@@ -129,12 +130,23 @@ def run(target: str, path: str, delay: float, agent: str,
     ordered = [c for c in CASES if not c.stateful] + [c for c in CASES if c.stateful]
 
     for case in ordered:
-        request = Request("GET", url, {})
-        params = SigParams.fresh(primary.thumbprint())
+        if agent_url:
+            # draft-01 s5.2.1: Signature-Agent is a Dictionary keyed by the
+            # signature label, and that member MUST be covered. Sending it
+            # uncovered would make every case, the control included, a
+            # non-conformant request.
+            agent_hdr = f'sig1="{agent_url}"'
+            request = Request("GET", url, {"Signature-Agent": agent_hdr})
+            params = SigParams.fresh(
+                primary.thumbprint(),
+                components=DEFAULT_COMPONENTS + [agent_component("sig1")])
+        else:
+            request = Request("GET", url, {})
+            params = SigParams.fresh(primary.thumbprint())
 
         headers = case.build(primary, alt, request, params, ctx)
         if headers is not None and agent_url:
-            headers.setdefault("Signature-Agent", f'"{agent_url}"')
+            headers.setdefault("Signature-Agent", agent_hdr)
         if headers is None:
             rows.append({
                 "case": case.name, "requirement": case.requirement,

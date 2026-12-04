@@ -30,7 +30,7 @@ import requests  # noqa: E402
 
 from honeypot.allocate import MANIFESTS  # noqa: E402
 from wba.keys import SigningKey  # noqa: E402
-from wba.signature import Request, SigParams, sign  # noqa: E402
+from wba.signature import agent_headers  # noqa: E402
 
 
 def parse_robots(text: str) -> tuple:
@@ -56,10 +56,9 @@ def parse_robots(text: str) -> tuple:
 
 def fetch(session, key, target, path, agent_url, ua):
     url = target.rstrip("/") + path
-    req = Request("GET", url, {"Signature-Agent": f'"{agent_url}"'})
-    params = SigParams.fresh(key.thumbprint(), components=["@authority", "@method", "@path"])
-    headers = sign(key, req, params)
-    headers["Signature-Agent"] = f'"{agent_url}"'
+    # Synthetic agents sign the way a conforming agent does today, so the
+    # honeypot is validated against the form real traffic will arrive in.
+    headers = agent_headers(key, url, agent_url, profile="draft-01")
     headers["User-Agent"] = ua
     try:
         return session.get(url, headers=headers, timeout=10)

@@ -30,6 +30,7 @@ data lands. Every script prints its own reading of its output.
 | **E7** — any single protocol header reproduces the effect | `decompose.py` | `results/decompose/` |
 | **E8** — the pair replicates from a second network, c = 0 in every split | `vantage_edge.py` | `results/vantage_edge/` |
 | **E9** — the exact header name blocks at ~93%; near misses do not | `nearmiss.py` | `results/nearmiss/` |
+| **E11** — does a draft-01-conformant signature change the outcome? **Not yet run** | `agentcover.py` | `results/agentcover/` |
 | **E10** — the `tag` parameter is irrelevant, so the collateral is RFC 9421 itself | `rfc9421_scope.py` | `results/rfc9421/` |
 | **E1 headline, recomputed from published data** | `verify_e1.py` | reads `results/differential/e1_summary.json` |
 | instrument validation — **run first** | `validate.py` | stdout |
@@ -39,6 +40,11 @@ pip install -r requirements.txt
 python validate.py          # must pass before anything else
 python verify_e1.py         # recomputes 7,267 / 298 : 9 from committed data
 ```
+
+For a demo or a viva, `./run.sh ui` opens a local app at
+`http://127.0.0.1:8765` that shows every result, runs the validation and
+reproduction checks live, and signs and verifies requests in the browser. It
+binds to loopback and sends nothing to any third party.
 
 ## Before pointing any of this at the internet
 
@@ -150,7 +156,9 @@ Results land in `results/` as timestamped CSV and JSON.
 | `run_conformance.py` | sends the matrix, classifies, records |
 | `validate.py` | positive and negative controls; run before every round |
 | `analyze.py` | per-requirement rates with Wilson intervals, origin profiles |
-| `tests/` | RFC 9421 test-vector conformance |
+| `tests/` | RFC 9421 and draft-01 test-vector conformance, directory parsing |
+| `agentcover.py` | **E11** — E1's request against a draft-01-conformant one |
+| `ui/` | local demo app: results, live checks, signature lab (`./run.sh ui`) |
 | `PREREGISTRATION.md` | hypotheses and analysis plan, fixed before collection |
 | `wba/directory.py` | directory and Signature Agent Card parsing |
 | `scan.py` | **T1 census** — concurrent, rate-limited, resumable |
@@ -169,7 +177,7 @@ is precisely what most cases need.
 
 ## The matrix
 
-18 cases: 1 control, 13 the specification requires be rejected, 4 left to
+19 cases: 1 control, 14 the specification requires be rejected, 4 left to
 policy and recorded rather than judged.
 
 | group | cases |
@@ -178,7 +186,7 @@ policy and recorded rather than judged.
 | nonce | `nonce_absent`, `nonce_replayed` |
 | integrity | `signature_tampered`, `component_tampered`, `wrong_key`, `keyid_unknown` |
 | algorithm | `alg_confusion`, `shared_hmac` |
-| coverage | `authority_uncovered`, `tag_absent`*, `tag_wrong`* |
+| coverage | `authority_uncovered`, `agent_uncovered`, `tag_absent`*, `tag_wrong`* |
 | cross-origin | `cross_origin_replay`, `forwarded_host_confusion` |
 
 \* recorded as policy, not scored.
@@ -199,7 +207,7 @@ so this cannot be faked. A harness that is itself non-conformant would produce
 findings that are its own bugs.
 
 **Positive control.** Against a strictly conforming origin: control accepted,
-all 13 must-reject cases rejected, zero findings. Catches a harness whose
+all 14 must-reject cases rejected, zero findings. Catches a harness whose
 malformed requests produce rejections that get misread as findings.
 
 **Negative control.** `testbed/origin.py --lax` injects four documented
@@ -405,10 +413,12 @@ fetches robots.txt, and which fetches disallowed paths at a measurable rate.
 
 ## Next
 
-- **A second network vantage.** Two client stacks, one IP, one country. The
-  matched-pair design holds the source constant within each comparison, but
-  absolute rates belong to this vantage. This is the last structural objection
-  a reviewer can raise.
+- **Run E11 (`agentcover.py`).** The September experiments sent
+  `Signature-Agent` uncovered; draft-01 requires it covered as
+  `"signature-agent";key="sig1"`. E11 sends both forms to the 298 known
+  blockers, with readings fixed in the script. About 1,200 requests.
+- ~~**A second network vantage.**~~ Done: E8 replicates from Cloudflare's
+  edge with c = 0 in every split.
 - **Re-probe the declaration layer in a month.** Three operators publish
   `purpose` now; the 10 September probe never looked for that field, so whether
   it is new cannot currently be claimed either way.

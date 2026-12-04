@@ -80,8 +80,9 @@ which define `purpose`, `rate-expectation`, `rfc9309-compliance` and the rest
 — remains an individual submission (`draft-meunier-webbotauth-registry-03`,
 26 June 2026, "I-D Exists"), unadopted. The signature is being standardised;
 the declarations that would make the signature *mean* something are not.
-§4.2 finds the identical split in deployment, arrived at independently: 9/9
-operators implement the crypto, 0/9 publish a declaration.
+§4.3 finds the identical split in deployment, arrived at independently: 82 of
+82 admitted operators use the mandated key algorithm, 0 of 82 publish a
+behavioural declaration.
 
 **The gap this paper addresses:** the policy governs behaviour, the signature
 attests identity, and nothing connects them.
@@ -90,7 +91,7 @@ attests identity, and nothing connects them.
 
 Four adjacent literatures exist. None measures what a signature buys.
 
-**Do bots obey the rules they are admitted under?** Liu et al., *Scrapers
+**Do bots obey the rules they are admitted under?** Kim et al., *Scrapers
 Selectively Respect robots.txt Directives* (IMC 2025, arXiv:2505.21733),
 instrument 130 self-declared bots over 40 days with controlled `robots.txt`
 files: 60.9% honour crawl-delay but only 30.7% honour `Disallow`, and AI search
@@ -151,7 +152,7 @@ directory. Arm C (a listed key) requires gatekeeper admission and is not
 obtainable; no claim about listed keys is made. Pairs where either arm errored
 are excluded as missing data and the exclusion count reported.
 
-**Conformance (E2)** — 18 cases, each isolating one deviation from a cited
+**Conformance (E2)** — 19 cases, each isolating one deviation from a cited
 requirement. RFC 9421 test-vector validated; positive and negative controls.
 
 **Validity.** The conformance harness reproduces RFC 9421's published Ed25519
@@ -449,6 +450,11 @@ fetch, asynchronous verification, key resolution by an unserved path — are
 enumerated with their disposition in FINDINGS.md and were registered in
 PREREGISTRATION.md while the run was still in flight.*
 
+### 4.11 Verifier conformance is unauditable from outside
+No endpoint exists where signature validity is load-bearing for an unadmitted
+party: public paths serve regardless, gated paths refuse regardless.
+**Evidence:** E2 attempt. **Collected.**
+
 ### 4.12 The signal is a header name, and it is `Signature-Input`
 298 origins that react to signing, five arms each, arm order randomised,
 296 clean on all arms:
@@ -502,11 +508,6 @@ matched, not the malformedness. The 298-origin population was chosen because it
 already reacts to signing, so these rates do not generalise to the web; the
 decomposition does.*
 
-### 4.11 Verifier conformance is unauditable from outside
-No endpoint exists where signature validity is load-bearing for an unadmitted
-party: public paths serve regardless, gated paths refuse regardless.
-**Evidence:** E2 attempt. **Collected.**
-
 ### 4.13 The effect is not a property of our network
 The matched pair re-run from a Cloudflare Worker - different ASN, different
 address, no history with these origins:
@@ -522,7 +523,7 @@ address, no history with these origins:
 
 *Population is the 298 known blockers, chosen for power - a random sample
 returns almost no discordant pairs. **The magnitude is therefore not comparable
-to section 4.5's +3.97 pp**, which was measured across 10,000 unselected
+to section 4.5's +3.98 pp**, which was measured across 10,000 unselected
 origins. Direction, one-sidedness and significance are what replicate. The
 non-Cloudflare row addresses the confound that this traffic originates inside
 Cloudflare's network; it is 15 origins and is the weakest row in the table.*
@@ -638,13 +639,13 @@ Stated plainly and early, not buried.
   **b=146, c=0, p = 2.2x10^-44**. It holds on the non-Cloudflare subset too
   (15 origins, +66.67 pp, p = 0.0020, c=0), which addresses the confound that
   this traffic originates inside Cloudflare's network.
-  *The magnitude is NOT comparable to the +3.97 pp headline: E8's population
+  *The magnitude is NOT comparable to the +3.98 pp headline: E8's population
   was selected for blocking, so arm B is near ceiling by construction. What
   replicates is direction, one-sidedness and significance on the same origins
   from a different network. The two figures must never be presented side by
   side as the same quantity.*
 - **Two client stacks, one network.** The paired effect replicates across
-  Windows/Schannel (+3.97pp, p < 10⁻⁷⁵, 7,267 pairs) and Linux/OpenSSL
+  Windows/Schannel (+3.98pp, p < 10⁻⁷⁵, 7,267 pairs) and Linux/OpenSSL
   (+3.74pp, p = 4.6×10⁻¹⁰, 1,068 pairs) against the same origins. **Client
   fingerprint is ruled out.** Between the two runs, taken two days apart, the
   unsigned baseline fell 15.91% → 12.55% as source reputation recovered, while
@@ -656,6 +657,9 @@ Stated plainly and early, not buried.
   *The matched-pair design holds the source address constant within each
   comparison, which is what licenses the causal reading regardless; a second
   network would establish that the rate itself generalises.*
+- **The signed arm did not cover `Signature-Agent`.** See §7, item 11. E1b,
+  E4 and E7 do not depend on it; "validly signed" in §4.5 does, until E11
+  has run.
 - **E2 yields no conformance data.** The impossibility is the result; some
   readers will find that unsatisfying.
 - **The `challenged` classifier has a high false-positive rate, now quantified.**
@@ -684,7 +688,7 @@ produced a wrong result.
    2/s regardless of configured rate — a 5× underestimate of feasible speed.
 3. **Shell path conversion.** MSYS rewrote a URL path into a Windows file path;
    every case errored, resembling an origin refusing all traffic.
-0. **The declaration probe searched for the wrong field names.** The most
+4. **The declaration probe searched for the wrong field names.** The most
    consequential: it looked for a `web_bot_auth` sub-object and a `client_*`
    field list, never for `purpose`, which is the registry draft's own field.
    This produced the claim "0 of 9 publish any declaration field", which was
@@ -692,10 +696,10 @@ produced a wrong result.
    the field was never inspected, the stored data cannot support a
    longitudinal claim either way. The corrected claim (section 4.2) is about
    *behavioural* declarations, which remain at 0 of 11.
-4. **A bare 200 scored as acceptance.** The most dangerous: it manufactured ten
+5. **A bare 200 scored as acceptance.** The most dangerous: it manufactured ten
    apparent conformance violations against a security vendor from a public
    `robots.txt`. Caught because every case passed while the control also passed.
-5. **Median-of-two is a mean.** The first pass of the §4.8 analysis collapsed
+6. **Median-of-two is a mean.** The first pass of the §4.8 analysis collapsed
    each arm's two repetitions with a median, which for n=2 averages them. One
    flaky fetch therefore halved an origin's recorded size and produced five
    spurious "50% smaller" results — `mail.ru`, `kinopoisk.ru`,
@@ -703,7 +707,7 @@ produced a wrong result.
    anomalous. Caught because the shrinkage clustered implausibly tightly at
    exactly 50% across unrelated origins. Replaced by a rule requiring every
    signed repetition to fall below every unsigned one, which leaves two.
-6. **The signer emitted a Web Bot Auth tag that went unnoticed for two
+7. **The signer emitted a Web Bot Auth tag that went unnoticed for two
    experiments.** `wba/signature.py` defaults `tag` to `WEB_BOT_AUTH_TAG`, so
    sections 4.12 and 4.13 sent `;tag="web-bot-auth"` inside `Signature-Input`
    while one arm was described as generic RFC 9421. Caught while drafting a
@@ -711,22 +715,43 @@ produced a wrong result.
    irrelevant (p = 1.0), so both conclusions stand — but they stood by luck,
    and had the tag mattered both would have required retraction. The lesson is
    to assert what an instrument *emits*, not what it was intended to emit.
-7. **Zero discordant pairs read as a null result.** McNemar uses only the
+8. **Zero discordant pairs read as a null result.** McNemar uses only the
    discordant counts, so b=c=0 yields p=1 by construction and carries no
    information. A 50-origin pilot of E8 printed "the effect DOES NOT
    replicate" on exactly that basis. Had it been believed it would have been a
    fabricated negative on the study's most contested claim, and it was wrong in
    the direction that resembles scientific caution. The reading now requires at
    least 10 discordant pairs before concluding in either direction.
-8. **`cf-ray` is meaningless as CDN attribution from inside Cloudflare's
+9. **`cf-ray` is meaningless as CDN attribution from inside Cloudflare's
    network.** The edge adds it to responses proxied on a Worker's behalf, so
    E8's first run labelled 28 of 28 origins Cloudflare-fronted. Attribution now
    comes from the laptop run. Caught because 100% is implausible against a
    known ~36% share.
-9. **`202 Accepted` with a zero-byte body scored as `served`.** Correct for
+10. **`202 Accepted` with a zero-byte body scored as `served`.** Correct for
    counting outcome transitions, wrong for comparing content; two origins
    entered the size analysis with an empty acknowledgement standing in for a
    page. Content comparison now requires a 2xx that actually carried bytes.
+
+11. **The signer sent `Signature-Agent` without covering it.** Found in code
+    review on 3 December 2026, after collection. Every signed request in
+    E1–E10 carried `Signature-Agent` as a bare string outside the signature,
+    while every draft requires the header to be covered when sent, and
+    draft-01 (29 October 2026, s5.2.1) requires a Dictionary member covered as
+    `"signature-agent";key="sig1"`. Arm B of E1 was therefore a valid RFC 9421
+    signature over `@authority`, `@method` and `@path`, but not a conformant
+    Web Bot Auth request. The deductive and mechanism results do not depend on
+    it: garbage values block as hard (E1b), no origin fetched the key (E4), and
+    `Signature-Input` alone reproduces the effect (E7). The phrase "validly
+    signed" in §4.5 does. E11 (`agentcover.py`) sends E1's request and a
+    draft-01-conformant one to the same origins with readings fixed in
+    advance; until it has run, §4.5 should describe arm B as above. The
+    reference verifier did not enforce the requirement either, so the
+    conformance matrix gained a nineteenth case, `agent_uncovered`. The same
+    review found that both verifiers rebuilt `@signature-params` in our own
+    parameter order rather than as received, so a conforming signer that
+    ordered parameters differently would have failed verification, which was
+    invisible while the only signer they ever met was ours. Both now verify
+    the draft's own Ed25519 test vector (Appendix E.2.1).
 
 ## 8. Artifacts
 
@@ -746,7 +771,8 @@ conformance harness is ready for anyone with allowlist access.
 | Re-probe declarations in a month | would make the `purpose` question longitudinal |
 | Operator coding, two coders, κ | needed only for the 12 census operators; the n=90 table uses Cloudflare's own labels |
 | Disclosure to Cloudflare, the IETF WG and People Inc. | **drafted (DISCLOSURE.md); not sent — clock not started** |
-| Second network vantage | the last structural objection; costs a free-tier VM |
+| ~~Second network vantage~~ | **done — E8 from Cloudflare's edge, b=146, c=0, p = 2.2×10⁻⁴⁴** |
+| E11: re-run the signed arm with a draft-01-conformant signature | **script ready (`agentcover.py`); not yet run** |
 | ~~Related-work section~~ | **drafted (section 2.1) — 7 works positioned** |
 | Re-census for longitudinal comparison | months away; strengthens §4.2 |
 | ~~Serve our own directory at the defined media type~~ | **done — Worker serves `application/http-message-signatures-directory+json`** |

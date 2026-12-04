@@ -20,10 +20,12 @@ from dataclasses import dataclass, replace
 from typing import Callable
 
 from .keys import b64u
-from .signature import sign, signature_base
+from .signature import agent_component, component_name, sign, signature_base
 
-SIGNED_AGENT = '"https://signed.example"'
-SENT_AGENT = '"https://transmitted.example"'
+# Signature-Agent in the draft-01 Dictionary form, keyed to the signature label.
+SIGNED_AGENT = 'sig1="https://signed.example"'
+SENT_AGENT = 'sig1="https://transmitted.example"'
+UNBOUND_AGENT = 'sig1="https://unbound.example"'
 
 
 @dataclass
@@ -92,9 +94,25 @@ def c_component_tampered(key, alt, request, params, ctx):
     """Sign over one Signature-Agent value, transmit a different one."""
     signed_over = replace(request, headers=dict(request.headers))
     signed_over.headers["Signature-Agent"] = SIGNED_AGENT
-    p = replace(params, components=params.components + ["signature-agent"])
-    headers = sign(key, signed_over, p)
+    comps = params.components
+    if not any(component_name(c) == "signature-agent" for c in comps):
+        comps = comps + [agent_component("sig1")]
+    headers = sign(key, signed_over, replace(params, components=comps))
     headers["Signature-Agent"] = SENT_AGENT
+    return headers
+
+
+def c_agent_uncovered(key, alt, request, params, ctx):
+    """Send Signature-Agent without covering it.
+
+    draft-ietf-webbotauth-httpsig-protocol-01 s5.2.1: the member keyed to the
+    signature label MUST be signed as a component. Uncovered, the agent URL -
+    and so the directory a verifier fetches the key from - can be replaced by
+    anyone on the path without invalidating the signature.
+    """
+    comps = [c for c in params.components if component_name(c) != "signature-agent"]
+    headers = sign(key, request, replace(params, components=comps))
+    headers["Signature-Agent"] = UNBOUND_AGENT
     return headers
 
 
@@ -226,6 +244,10 @@ CASES = [
     Case("authority_uncovered", "draft s5.7", "reject",
          "@authority uncovered, so the signature is portable across origins.",
          c_authority_uncovered),
+    Case("agent_uncovered", "draft-01 s5.2.1", "reject",
+         "Signature-Agent sent but not covered, so the agent URL is not bound "
+         "to the signature.",
+         c_agent_uncovered),
     Case("tag_absent", "draft s4.2", "policy",
          "No tag, so the signature is not scoped to the web-bot-auth profile.",
          c_tag_absent),

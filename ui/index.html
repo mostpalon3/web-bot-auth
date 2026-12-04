@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Signed Lane</title>
+<style>
+/* Layout: one 1080px column; a top bar, four views switched by tabs. System fonts so it runs offline. */
+:root {
+  --bg: #F5F6F8; --surface: #FFFFFF; --fg: #151922; --muted: #5A6274; --rule: #DDE1E8;
+  --ink: #2546C4; --ink-soft: #E6EBFB; --bad: #BC3127; --bad-soft: #F8E2DF;
+  --good: #2B7553; --good-soft: #E0F1E8; --code: #EEF0F4; --bar: #A3AABA;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0E1117; --surface: #161A22; --fg: #E5E8EE; --muted: #9AA2B3; --rule: #282F3C;
+    --ink: #93A6FF; --ink-soft: #1C2440; --bad: #FF7D72; --bad-soft: #3A1D1B;
+    --good: #5FC79B; --good-soft: #15302A; --code: #1B2029; --bar: #596173;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+code, pre, .mono { font-family: var(--mono); }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+header { background: var(--surface); border-bottom: 1px solid var(--rule); position: sticky; top: 0; z-index: 5; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px 0; flex-wrap: wrap; }
+.brand b { font-size: 1.05rem; letter-spacing: -0.01em; }
+.brand span { color: var(--muted); font-size: .85rem; margin-left: 10px; }
+.pill { font: 500 .72rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 4px; background: var(--good-soft); color: var(--good); }
+nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; }
+nav a { padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; font-weight: 500; }
+nav a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--ink); }
+nav a:hover { color: var(--fg); }
+
+main { padding-block: 32px 64px; }
+section[hidden] { display: none; }
+h1 { font-size: 1.55rem; letter-spacing: -0.015em; margin: 0 0 6px; text-wrap: balance; }
+h2 { font-size: 1.05rem; margin: 0 0 10px; }
+.lede { color: var(--muted); max-width: 70ch; margin: 0 0 16px; }
+.lede:last-child { margin-bottom: 0; }
+.muted { color: var(--muted); }
+.small { font-size: .86rem; }
+.stack { display: grid; gap: 28px; }
+
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.stat { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px; display: grid; gap: 6px; align-content: start; }
+.stat .n { font-size: 2.1rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat .n span { color: var(--muted); font-weight: 500; }
+.stat p { margin: 0; font-size: .9rem; }
+.stat .src { font: .74rem var(--mono); color: var(--muted); }
+
+.banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 8px; background: var(--good-soft); color: var(--good); font-weight: 500; }
+.banner.bad { background: var(--bad-soft); color: var(--bad); }
+.banner a { color: inherit; }
+
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px; display: grid; gap: 10px; min-width: 0; }
+.panel h3 { margin: 0; font-size: .95rem; }
+.panel h3 span { font: 500 .74rem var(--mono); color: var(--ink); margin-right: 8px; }
+.row { display: grid; grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr) 3.8rem; gap: 10px; align-items: center; }
+.row .l { font: .8rem var(--mono); overflow-wrap: anywhere; }
+.track { height: 12px; background: var(--code); border-radius: 2px; }
+.fill { height: 100%; background: var(--bar); border-radius: 2px; }
+.fill.hot { background: var(--bad); }
+.row .v { font: .82rem var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+
+.tablebox { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font: 500 .7rem var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+td.mono, td .mono { font-size: .8rem; }
+td.num { text-align: right; font-family: var(--mono); font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.id { font: 500 .8rem var(--mono); color: var(--ink); white-space: nowrap; }
+
+.chip { display: inline-block; font: 500 .68rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; white-space: nowrap; }
+.chip.ok { background: var(--good-soft); color: var(--good); }
+.chip.bad { background: var(--bad-soft); color: var(--bad); }
+.chip.idle, .chip.policy, .chip.skipped { background: var(--code); color: var(--muted); }
+.chip.run { background: var(--ink-soft); color: var(--ink); }
+
+.btn { border: 1px solid var(--rule); background: var(--surface); padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 500; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: .55; cursor: progress; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.checks { display: grid; gap: 10px; }
+.check { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: grid; gap: 8px; }
+.check-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; }
+.check-head b { display: block; }
+.check-head .muted { font-size: .86rem; }
+.check details summary { cursor: pointer; color: var(--muted); font-size: .84rem; }
+pre.out { margin: 8px 0 0; background: var(--code); padding: 12px; border-radius: 6px; overflow: auto; max-height: 360px; font-size: .78rem; line-height: 1.5; white-space: pre; }
+
+.lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
+label { display: grid; gap: 5px; font-size: .84rem; font-weight: 500; }
+input[type=text], select, textarea { width: 100%; border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; background: var(--bg); }
+textarea { font: .78rem/1.55 var(--mono); min-height: 170px; resize: vertical; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.hint { font-size: .8rem; color: var(--muted); font-weight: 400; }
+.verdict { padding: 14px; border-radius: 8px; font-weight: 600; display: grid; gap: 4px; }
+.verdict.ok { background: var(--good-soft); color: var(--good); }
+.verdict.bad { background: var(--bad-soft); color: var(--bad); }
+.verdict.idle { background: var(--code); color: var(--muted); font-weight: 500; }
+.verdict code { font-weight: 500; }
+pre.base { margin: 0; background: var(--code); padding: 12px; border-radius: 6px; overflow-x: auto; font-size: .76rem; line-height: 1.6; }
+
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 7px 14px; cursor: pointer; font-weight: 500; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--ink-soft); color: var(--ink); }
+.summary { font-size: .95rem; }
+.summary b.bad { color: var(--bad); }
+.summary b.ok { color: var(--good); }
+
+footer { color: var(--muted); font-size: .8rem; padding-bottom: 32px; }
+
+@media (max-width: 820px) {
+  .stats, .panels, .lab { grid-template-columns: minmax(0, 1fr); }
+  .row { grid-template-columns: minmax(0, 1fr) 3.6rem; gap: 4px 10px; }
+  .row .l { grid-column: 1 / -1; }
+  .check-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .check-head .chip { grid-column: 1; justify-self: start; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <div class="brand"><b>The Signed Lane</b><span>Web Bot Auth measurement · NSUT</span></div>
+      <span class="pill" title="Loopback only. Nothing is sent to third-party sites.">Offline · 127.0.0.1</span>
+    </div>
+    <nav aria-label="Views">
+      <a href="#results">Results</a>
+      <a href="#checks">Checks</a>
+      <a href="#lab">Signature lab</a>
+      <a href="#conformance">Conformance</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="view-results" class="stack">
+  <div>
+    <h1>What a valid signature buys an unlisted bot</h1>
+    <p class="lede">Every number on this page is computed now, from the committed result files in <code>results/</code>. Nothing is typed in by hand.</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="n" id="h-e1">…</div><p>Origins that blocked the signed request but served the unsigned one, against the reverse.</p><span class="src" id="h-e1-src">E1</span></div>
+    <div class="stat"><div class="n" id="h-e4">…</div><p>Blocking origins that ever fetched the public key needed to verify the signature.</p><span class="src">E4 · keyfetch</span></div>
+    <div class="stat"><div class="n" id="h-e6">…</div><p>Admitted operators that publish any behavioural declaration.</p><span class="src">E6 · admitted probe</span></div>
+  </div>
+  <div class="banner" id="repro-banner">Checking figures…</div>
+  <div>
+    <h2>Which part of the request triggers the block</h2>
+    <p class="muted small" style="margin:0 0 14px">Block rate per arm, over origins already known to react to signing. Red bars carry the registered header name <code>Signature-Input</code>.</p>
+    <div class="panels" id="panels"></div>
+  </div>
+  <div>
+    <h2>Experiments</h2>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>ID</th><th>Question</th><th>Result</th><th>Script</th></tr></thead>
+        <tbody id="exp-rows"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="view-checks" class="stack" hidden>
+  <div>
+    <h1>Run the checks</h1>
+    <p class="lede">The same checks <code>./run.sh</code> runs. Validation starts local reference origins on ports 18422–18426 and stops them when done.</p>
+    <div class="btns"><button class="btn primary" id="run-all">Run all checks</button><span class="muted small" id="run-all-note"></span></div>
+  </div>
+  <div class="checks" id="checks"></div>
+</section>
+
+<section id="view-lab" class="stack" hidden>
+  <div>
+    <h1>Signature lab</h1>
+    <p class="lede">Sign a request with a throwaway key, then verify it with the strict reference verifier. Edit or tamper with the headers to see which change breaks verification, and why.</p>
+  </div>
+  <div class="lab">
+    <div class="card">
+      <label for="lab-url">Target URL <span class="hint">covered by the signature as @authority and @path</span></label>
+      <input type="text" id="lab-url" value="https://origin.example/articles/42" spellcheck="false">
+      <label for="lab-agent">Signature-Agent <span class="hint">where a verifier would fetch your key</span></label>
+      <input type="text" id="lab-agent" value="https://agent.example" spellcheck="false">
+      <label for="lab-profile">Signing profile</label>
+      <select id="lab-profile">
+        <option value="draft-01">draft-01: dictionary, covered (conformant)</option>
+        <option value="legacy-covered">Legacy string, covered</option>
+        <option value="legacy-uncovered">Legacy string, not covered (what E1–E10 sent)</option>
+      </select>
+      <div class="btns"><button class="btn primary" id="lab-sign">Sign request</button></div>
+      <label for="lab-headers">Request headers <span class="hint">editable; one header per line</span></label>
+      <textarea id="lab-headers" spellcheck="false" placeholder="Sign a request to see its headers here."></textarea>
+      <div class="btns">
+        <button class="btn" id="lab-verify">Verify</button>
+        <button class="btn" id="t-agent" title="Replace the Signature-Agent URL">Swap agent URL</button>
+        <button class="btn" id="t-byte" title="Change one character of the signature">Flip a signature byte</button>
+        <button class="btn" id="t-host" title="Present the signature to a different host">Replay on another host</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="margin:0">Verifier result</h2>
+      <div class="verdict idle" id="lab-verdict">Sign a request, then verify it.</div>
+      <h2 style="margin:6px 0 0">Signature base</h2>
+      <p class="muted small" style="margin:0">The exact bytes the Ed25519 signature covers (RFC 9421 §2.5).</p>
+      <pre class="base" id="lab-base">—</pre>
+      <p class="muted small" style="margin:0" id="lab-key"></p>
+    </div>
+  </div>
+</section>
+
+<section id="view-conformance" class="stack" hidden>
+  <div>
+    <h1>Conformance matrix</h1>
+    <p class="lede">Each case changes exactly one thing about a valid signature. A strict verifier must reject every must-reject case. The lax verifier has four known weaknesses, and the matrix must catch exactly those.</p>
+    <div class="btns">
+      <div class="seg" role="group" aria-label="Verifier">
+        <button id="m-strict" aria-pressed="true">Strict verifier</button>
+        <button id="m-lax" aria-pressed="false">Lax verifier</button>
+      </div>
+      <button class="btn primary" id="m-run">Run matrix</button>
+    </div>
+  </div>
+  <p class="summary" id="m-summary"></p>
+  <div class="tablebox">
+    <table>
+      <thead><tr><th>Case</th><th>Requirement</th><th>Expect</th><th>Verifier said</th><th>Verdict</th></tr></thead>
+      <tbody id="m-rows"></tbody>
+    </table>
+  </div>
+</section>
+
+</main>
+<footer class="wrap">Sumit Sagar · Tanishka Sharma · Gautam Bajaj · Netaji Subhas University of Technology. Local demo; the key used here is generated at start-up and never saved.</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : {
+    method: "POST", body: JSON.stringify(body),
+    headers: {"Content-Type": "application/json", "X-Signed-Lane": "1"},
+  };
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+/* ── routing ─────────────────────────────────────────── */
+const VIEWS = ["results", "checks", "lab", "conformance"];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "results";
+  for (const name of VIEWS) $("view-" + name).hidden = name !== v;
+  document.querySelectorAll("nav a").forEach((a) => {
+    if (a.getAttribute("href") === "#" + v) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  if (v === "conformance" && !$("m-rows").children.length) runMatrix();
+}
+window.addEventListener("hashchange", route);
+
+/* ── results ─────────────────────────────────────────── */
+const EXPERIMENTS = [
+  ["Census", "How widely is the protocol deployed?", (f) => `${f["Census:operators found"]} operators in ${f["Census:resolvable"]} resolvable hosts (${f["Census:density"]})`, "scan.py"],
+  ["E1", "Does signing change access?", (f) => `${f["E1:discordant b : c"]} against the signer, p = ${f["E1:exact p"]}`, "differential.py"],
+  ["E1b", "Is the cryptography checked?", (f) => `garbage values ${f["E1b:garbage values"]} vs valid ${f["E1b:valid signature"]}; decoys ${f["E1b:decoy headers"]}`, "confound.py"],
+  ["E4", "Does any origin fetch the key?", (f) => `${f["E4:counter delta"]} key fetches; ${f["E4:blocked again"]} blocked again`, "keyfetch.py"],
+  ["E5", "What does the HTTP 402 charge?", (f) => `${f["E5:signed-arm only"]} of ${f["E5:origins returning 402"]} are one publisher; a mailto:, no price`, "tollbooth.py"],
+  ["E6", "What do admitted operators declare?", (f) => `${f["E6:behavioural declarations"]} behavioural declarations; Ed25519 ${f["E6:Ed25519"]}`, "admitted_probe.py"],
+  ["E7", "Which header is the trigger?", (f) => `Signature-Input alone ${f["E7:Signature-Input alone"]} vs full ${f["E7:full valid signature"]}`, "decompose.py"],
+  ["E8", "Does it replicate from another network?", (f) => `${f["E8:unsigned blocked"]} → ${f["E8:signed blocked"]}, ${f["E8:reversals (c)"]} reversals`, "vantage_edge.py"],
+  ["E9", "Exact name, or a heuristic?", (f) => `exact ${f["E9:exact name"]}; X-Signature-Input ${f["E9:X-Signature-Input"]}`, "nearmiss.py"],
+  ["E10", "Web Bot Auth only, or all of RFC 9421?", (f) => `untagged ${f["E10:bare RFC 9421"]}; webhook shape ${f["E10:webhook shape"]}`, "rfc9421_scope.py"],
+  ["E11", "Does a draft-01-conformant signature change it?", () => "not yet run", "agentcover.py"],
+];
+
+async function loadResults() {
+  let d;
+  try { d = await api("/api/results"); } catch (e) { d = {error: String(e)}; }
+  if (d.error) {
+    $("repro-banner").className = "banner bad";
+    $("repro-banner").textContent = "Could not read results/: " + d.error;
+    return;
+  }
+  const h = d.headline;
+  const [b, c] = h.e1.split(":").map((s) => s.trim());
+  $("h-e1").innerHTML = `${esc(b)}<span> : </span>${esc(c)}`;
+  $("h-e1-src").textContent = `E1 · ${h.e1_pairs} matched pairs · p = ${h.e1_p}`;
+  $("h-e4").innerHTML = `${esc(h.e4_fetches)}<span> of </span>${esc(h.e4_hosts)}`;
+  const [k, n] = h.e6.split("/");
+  $("h-e6").innerHTML = `${esc(k)}<span> of </span>${esc(n)}`;
+
+  const all = d.checks_ok === d.checks_total;
+  $("repro-banner").className = "banner" + (all ? "" : " bad");
+  $("repro-banner").innerHTML = all
+    ? `All ${d.checks_total} published figures reproduce from the committed data. <a href="#checks">See the checks</a>`
+    : `${d.checks_total - d.checks_ok} of ${d.checks_total} figures do not match the paper. <a href="#checks">Open the checks</a>`;
+
+  $("panels").innerHTML = d.panels.map((p) => `
+    <div class="panel">
+      <h3><span>${esc(p.id)}</span>${esc(p.title)}</h3>
+      ${p.arms.map((a) => `
+        <div class="row"><span class="l">${esc(a.label)}</span>
+          <div class="track"><div class="fill${p.hot.includes(a.key) ? " hot" : ""}" style="width:${a.rate}%"></div></div>
+          <span class="v">${a.rate.toFixed(2)}%</span></div>`).join("")}
+      <span class="muted small">n = ${p.n} origins clean on every arm</span>
+    </div>`).join("");
+
+  $("exp-rows").innerHTML = EXPERIMENTS.map(([id, q, r, s]) =>
+    `<tr><td><span class="id">${id}</span></td><td>${esc(q)}</td><td>${esc(r(d.figures))}</td><td class="mono muted">${s}</td></tr>`).join("");
+}
+
+/* ── checks ──────────────────────────────────────────── */
+const CHECKS = [
+  ["tests", "Unit tests", "RFC 9421 test vector, draft-01 test vector, directory parsing."],
+  ["validate", "Validate the instrument", "Positive and negative controls against local reference origins."],
+  ["reproduce", "Reproduce every figure", "Recompute each published number from results/ and compare."],
+  ["verify_e1", "Verify the E1 headline", "7,267 matched pairs and the exact McNemar test."],
+  ["e3", "Validate the honeypot pipeline", "Two synthetic agents; the analysis must tell them apart."],
+];
+
+function renderChecks() {
+  $("checks").innerHTML = CHECKS.map(([id, name, desc]) => `
+    <div class="check" id="c-${id}">
+      <div class="check-head">
+        <div><b>${name}</b><span class="muted">${desc}</span></div>
+        <span class="chip idle" id="c-${id}-chip">Not run</span>
+        <button class="btn" id="c-${id}-btn">Run</button>
+      </div>
+      <div id="c-${id}-body"></div>
+    </div>`).join("");
+  for (const [id] of CHECKS) $(`c-${id}-btn`).addEventListener("click", () => runCheck(id));
+}
+
+async function runCheck(id) {
+  const chip = $(`c-${id}-chip`), btn = $(`c-${id}-btn`), body = $(`c-${id}-body`);
+  chip.className = "chip run"; chip.textContent = "Running"; btn.disabled = true;
+  let r;
+  try { r = await api(`/api/check/${id}`, {}); } catch (e) { r = {ok: false, output: String(e)}; }
+  btn.disabled = false;
+  chip.className = "chip " + (r.busy ? "idle" : r.ok ? "ok" : "bad");
+  chip.textContent = r.busy ? "Busy" : (r.ok ? "Passed" : "Failed") + (r.seconds ? ` · ${r.seconds}s` : "");
+  let html = "";
+  if (r.checks) {
+    html += `<div class="tablebox" style="margin-top:4px"><table><thead><tr><th>Group</th><th>Figure</th><th class="num">Computed</th><th class="num">Published</th><th></th></tr></thead><tbody>` +
+      r.checks.map((c) => `<tr><td class="id">${esc(c.group)}</td><td>${esc(c.label)}</td><td class="num">${esc(c.got)}</td><td class="num">${esc(c.want)}</td><td><span class="chip ${c.ok ? "ok" : "bad"}">${c.ok ? "match" : "mismatch"}</span></td></tr>`).join("") +
+      `</tbody></table></div>`;
+  } else {
+    html += `<details${r.ok ? "" : " open"}><summary>Output</summary><pre class="out">${esc(r.output)}</pre></details>`;
+  }
+  body.innerHTML = html;
+  return r.ok;
+}
+
+$("run-all").addEventListener("click", async () => {
+  $("run-all").disabled = true;
+  let passed = 0;
+  for (const [id] of CHECKS) {
+    $("run-all-note").textContent = `Running ${CHECKS.findIndex((c) => c[0] === id) + 1} of ${CHECKS.length}…`;
+    if (await runCheck(id)) passed++;
+  }
+  $("run-all").disabled = false;
+  $("run-all-note").textContent = `${passed} of ${CHECKS.length} passed.`;
+});
+
+/* ── signature lab ───────────────────────────────────── */
+let signedUrl = "";
+
+function headersToText(h) {
+  return ["Signature-Agent", "Signature-Input", "Signature"].map((k) => `${k}: ${h[k]}`).join("\n");
+}
+function textToHeaders(t) {
+  const out = {};
+  for (const line of t.split("\n")) {
+    const i = line.indexOf(":");
+    if (i > 0) out[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  return out;
+}
+function setVerdict(kind, html) { const v = $("lab-verdict"); v.className = "verdict " + kind; v.innerHTML = html; }
+
+const REASONS = {
+  bad_signature: "The signature does not match the signed bytes. Something covered by the signature was changed.",
+  signature_agent_uncovered: "Signature-Agent was sent but not covered by the signature, so anyone on the path could change it.",
+  keyid_unknown: "The keyid does not match any key in the verifier's directory.",
+  expired: "The signature's expires time has passed.",
+  nonce_replayed: "This nonce was already accepted once. Replays are rejected.",
+  covered_component_missing: "A covered component is missing from the request.",
+  malformed_signature_input: "Signature-Input could not be parsed.",
+  malformed_signature: "Signature could not be parsed.",
+  no_signature: "The request carries no signature.",
+};
+
+$("lab-sign").addEventListener("click", async () => {
+  const r = await api("/api/sign", {url: $("lab-url").value, agent: $("lab-agent").value, profile: $("lab-profile").value});
+  if (r.error) { setVerdict("bad", esc(r.error)); return; }
+  signedUrl = r.url;
+  $("lab-headers").value = headersToText(r.headers);
+  $("lab-base").textContent = r.base;
+  $("lab-key").innerHTML = `keyid <code>${esc(r.keyid)}</code> · ${esc(r.profile_note)}`;
+  setVerdict("idle", "Signed. Press Verify, or tamper with it first.");
+});
+
+async function verify() {
+  if (!$("lab-headers").value.trim()) { setVerdict("idle", "Sign a request first."); return; }
+  const r = await api("/api/verify", {url: signedUrl || $("lab-url").value, headers: textToHeaders($("lab-headers").value)});
+  if (r.accepted) setVerdict("ok", `Accepted<span class="small" style="font-weight:400">The strict verifier checked the signature against the published key.</span>`);
+  else setVerdict("bad", `Rejected: <code>${esc(r.reason)}</code><span class="small" style="font-weight:400">${esc(REASONS[r.reason] || "")}</span>`);
+}
+$("lab-verify").addEventListener("click", verify);
+
+function tamper(fn) {
+  if (!$("lab-headers").value.trim()) { setVerdict("idle", "Sign a request first."); return; }
+  const h = textToHeaders($("lab-headers").value);
+  fn(h);
+  $("lab-headers").value = headersToText(h);
+  verify();
+}
+$("t-agent").addEventListener("click", () => tamper((h) => {
+  h["Signature-Agent"] = h["Signature-Agent"].replace(/https?:\/\/[^"]+/, "https://impostor.example");
+}));
+$("t-byte").addEventListener("click", () => tamper((h) => {
+  h["Signature"] = h["Signature"].replace(/:([A-Za-z0-9+/])/, (m, ch) => ":" + (ch === "A" ? "B" : "A"));
+}));
+$("t-host").addEventListener("click", () => tamper(() => {
+  const u = new URL(signedUrl || $("lab-url").value);
+  u.host = "other-origin.example";
+  signedUrl = u.toString();
+}));
+
+/* ── conformance ─────────────────────────────────────── */
+let lax = false;
+function setMode(isLax) {
+  lax = isLax;
+  $("m-strict").setAttribute("aria-pressed", String(!isLax));
+  $("m-lax").setAttribute("aria-pressed", String(isLax));
+  runMatrix();
+}
+$("m-strict").addEventListener("click", () => setMode(false));
+$("m-lax").addEventListener("click", () => setMode(true));
+$("m-run").addEventListener("click", () => runMatrix());
+
+const VERDICT = {ok: ["ok", "Conforms"], finding: ["bad", "Finding"], broken: ["bad", "Control failed"], policy: ["policy", "Policy"], skipped: ["skipped", "Skipped"]};
+
+async function runMatrix() {
+  $("m-run").disabled = true;
+  const r = await api("/api/matrix", {lax});
+  $("m-run").disabled = false;
+  const must = r.rows.filter((x) => x.expectation === "reject").length;
+  const f = r.findings;
+  $("m-summary").innerHTML = lax
+    ? `Lax verifier, with weaknesses: ${r.weaknesses.map(esc).join("; ")}. The matrix found <b class="bad">${f.length}</b>: ${f.map((x) => `<code>${esc(x)}</code>`).join(", ") || "none"}. The tag weakness shows up only in the policy rows, which are recorded rather than scored.`
+    : (f.length ? `<b class="bad">${f.length} finding(s)</b> against the strict verifier: ${f.map(esc).join(", ")}.`
+                : `<b class="ok">0 findings.</b> The strict verifier accepted the control and rejected all ${must} must-reject cases.`);
+  $("m-rows").innerHTML = r.rows.map((x) => {
+    const [cls, label] = VERDICT[x.verdict] || ["idle", x.verdict];
+    const said = x.outcome === "rejected" ? `rejected · <span class="mono">${esc(x.reason)}</span>` : esc(x.outcome);
+    return `<tr><td><span class="mono" title="${esc(x.rationale)}">${esc(x.case)}</span></td><td class="mono muted">${esc(x.requirement)}</td><td>${esc(x.expectation)}</td><td>${said}</td><td><span class="chip ${cls}">${label}</span></td></tr>`;
+  }).join("");
+}
+
+renderChecks();
+route();
+loadResults();
+</script>
+</body>
+</html>

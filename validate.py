@@ -20,14 +20,19 @@ row against any other target.
 """
 from __future__ import annotations
 
+import os
+import socket
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)
 
 from run_conformance import run  # noqa: E402
+from wba.keys import SigningKey  # noqa: E402
 
 STRICT_PORT = 18422
 LAX_PORT = 18424
@@ -46,6 +51,33 @@ def spawn(port: int, lax: bool = False) -> subprocess.Popen:
     return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def ensure_key() -> None:
+    """Create keys/primary.pem once, before any origin starts.
+
+    Three origins start at the same moment. On a fresh clone none of them finds
+    a key, so each used to generate and save its own: the runner then signed
+    with whichever file was written last, two of three origins rejected the
+    control, and validation failed on every first run. Creating the key here,
+    in one process, removes the race.
+    """
+    pem = Path("keys") / "primary.pem"
+    if not pem.exists():
+        pem.parent.mkdir(exist_ok=True)
+        SigningKey.generate().save_pem(str(pem))
+
+
+def wait_for(port: int, timeout: float = 15.0) -> bool:
+    """Wait until an origin accepts connections, rather than sleeping blind."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                return True
+        except OSError:
+            time.sleep(0.1)
+    return False
+
+
 def findings(rows) -> set:
     return {r["case"] for r in rows if r["conforms"] == "NO"}
 
@@ -62,12 +94,17 @@ def check(label: str, ok: bool, detail: str = "") -> bool:
 
 
 def main() -> int:
+    ensure_key()
     procs = [spawn(STRICT_PORT), spawn(LAX_PORT, lax=True), spawn(PEER_PORT)]
-    time.sleep(3)
     ok = True
     peer = f"http://127.0.0.1:{PEER_PORT}"
 
     try:
+        for port in (STRICT_PORT, LAX_PORT, PEER_PORT):
+            if not wait_for(port):
+                print(f"  [FAIL] reference origin on port {port} did not start")
+                print("         is another process already using it?")
+                return 1
         print("\npositive control - strictly conforming origin")
         rows = run(f"http://127.0.0.1:{STRICT_PORT}", "/robots.txt", 0.01,
                    "wba-validate/0.1", peer)
@@ -97,6 +134,8 @@ def main() -> int:
              "signature base reproduces RFC 9421 B.2.6"),
             ("tests/test_directory.py",
              "directory and agent-card parsing"),
+            ("tests/test_wba_profile.py",
+             "signer and verifier reproduce draft-01 E.2.1"),
         ):
             rc = subprocess.run([sys.executable, script],
                                 capture_output=True, text=True)

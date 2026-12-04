@@ -1,0 +1,44 @@
+# Private key material. Generate your own; the published directory is ours.
+keys/
+keys_vb/
+*.pem
+worker/.hits_token
+worker/.wrangler/
+
+# Third-party data: honeypot visitor IPs, raw scan and experiment streams.
+honeypot/logs/
+honeypot/manifests/validate.local.json
+seeds_validate.txt
+tranco.csv
+tranco_*.csv
+
+# results/ publishes only the curated reductions the paper is computed from.
+# Everything else (raw streams, checkpoints, scans, snapshots, E2 runs) stays
+# local: it records every third-party host contacted and every response.
+/results/**
+!/results/**/
+!/results/README.md
+!/results/census_consolidated.json
+!/results/differential/e1_summary.json
+!/results/confound/confound_20260910T155147Z.json
+!/results/deep/deep_20260910T100320Z.json
+!/results/timeline/timeline_20260910T100808Z.json
+!/results/keyfetch/keyfetch_20260913T152613Z.json
+!/results/tollbooth/tollbooth_20260913T153639Z.json
+!/results/tollbooth/tollbooth_20260913T153919Z.json
+!/results/impersonation/impersonation_20260913T144830Z.json
+!/results/admitted/admitted_20260913T183001Z.json
+!/results/decompose/decompose_20260913T191843Z.json
+!/results/vantage_edge/vantage_edge_20260913T192553Z.json
+!/results/vantage_edge/vantage_edge_20260913T193627Z.json
+!/results/nearmiss/nearmiss_20260913T195930Z.json
+!/results/rfc9421/rfc9421_20260913T202132Z.json
+!/results/pilot/pilot_summary.json
+# Add each new curated result here by name once it is ready to publish,
+# e.g. !/results/agentcover/agentcover_<stamp>.json
+
+# Local environment and build noise.
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

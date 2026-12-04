@@ -11,9 +11,7 @@ at anything else.
 from __future__ import annotations
 
 import argparse
-import base64
 import json
-import re
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,14 +20,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from wba.keys import SigningKey, jwk_to_public, thumbprint_of_jwk, verify  # noqa: E402
-from wba.signature import Request, SigParams, signature_base  # noqa: E402
+from wba.signature import (Request, SigParams, component_name,  # noqa: E402
+                           component_params, parse_signature_input as _parse,
+                           signature_base, signature_value)
 
 DIRECTORY_PATH = "/.well-known/http-message-signatures-directory"
 MAX_SKEW = 60          # seconds a created timestamp may lead the clock
 MAX_LIFETIME = 3600    # seconds a signature may remain valid
-
-_INNER = re.compile(r"^\s*([A-Za-z0-9_-]+)\s*=\s*\((.*?)\)(.*)$", re.S)
-_PARAM = re.compile(r';\s*([A-Za-z0-9_-]+)\s*=\s*("?)([^";]*)\2')
 
 
 class Rejected(Exception):
@@ -37,15 +34,27 @@ class Rejected(Exception):
 
 
 def parse_signature_input(value: str):
-    m = _INNER.match(value)
-    if not m:
+    try:
+        return _parse(value)
+    except ValueError:
         raise Rejected("malformed_signature_input")
-    label, inner, tail = m.group(1), m.group(2), m.group(3)
-    components = re.findall(r'"([^"]+)"', inner)
-    params = {}
-    for name, _q, raw in _PARAM.findall(tail):
-        params[name] = int(raw) if raw.isdigit() else raw
-    return label, components, params
+
+
+def agent_covered(components: list, label: str) -> bool:
+    """Is the Signature-Agent header bound to this signature?
+
+    draft-ietf-webbotauth-httpsig-protocol-01 s5.2.1: the member keyed to the
+    signature label MUST be covered as "signature-agent";key=<label>. Earlier
+    drafts covered the bare "signature-agent". Either binds the header; an
+    uncovered agent URL can be swapped by anyone on the path.
+    """
+    for c in components:
+        if component_name(c) != "signature-agent":
+            continue
+        key = component_params(c).get("key")
+        if key is None or key == label:
+            return True
+    return False
 
 
 class Verifier:
@@ -81,7 +90,8 @@ class Verifier:
         if not sig_input or not sig:
             raise Rejected("no_signature")
 
-        label, components, params = parse_signature_input(sig_input)
+        parsed = parse_signature_input(sig_input)
+        label, components, params = parsed.label, parsed.components, parsed.params
 
         # -- profile scoping
         if not self.lax and params.get("tag") != "web-bot-auth":
@@ -114,8 +124,13 @@ class Verifier:
             raise Rejected("nonce_replayed")
 
         # -- coverage: an uncovered authority is portable between origins
-        if "@authority" not in components:
+        if "@authority" not in [component_name(c) for c in components]:
             raise Rejected("authority_uncovered")
+
+        # -- the agent URL must be bound to the signature when it is sent
+        if headers.get("signature-agent") is not None and not agent_covered(
+                components, label):
+            raise Rejected("signature_agent_uncovered")
 
         # -- key resolution
         keyid = params.get("keyid")
@@ -123,16 +138,11 @@ class Verifier:
         if pub is None:
             raise Rejected("keyid_unknown")
 
-        # -- cryptographic verification over the reconstructed base
-        rebuilt = SigParams(
-            keyid=keyid,
-            components=components,
-            created=created,
-            expires=expires,
-            nonce=nonce,
-            alg=params.get("alg"),
-            tag=params.get("tag"),
-        )
+        # -- cryptographic verification over the reconstructed base. The
+        # @signature-params line is the Signature-Input member exactly as
+        # received: re-serialising it in our own parameter order would reject
+        # every conforming signer that orders parameters differently.
+        rebuilt = SigParams(keyid=keyid, components=components)
         if self.lax and headers.get("x-forwarded-host"):
             # The weakness: rebuild the authority from an attacker-supplied
             # header instead of the connection this request actually arrived on.
@@ -141,16 +151,12 @@ class Verifier:
             url = f"{p.scheme}://{headers['x-forwarded-host']}{p.path}"
         request = Request(method, url, headers)
         try:
-            base = signature_base(request, rebuilt)
+            base = signature_base(request, rebuilt, raw_params=parsed.raw_params)
         except KeyError:
             raise Rejected("covered_component_missing")
 
-        m = re.search(r":([A-Za-z0-9+/=]+):", sig)
-        if not m:
-            raise Rejected("malformed_signature")
-        try:
-            raw = base64.b64decode(m.group(1))
-        except Exception:
+        raw = signature_value(sig, label)
+        if raw is None:
             raise Rejected("malformed_signature")
 
         if not verify(pub, raw, base):

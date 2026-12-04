@@ -261,3 +261,33 @@ and must be reported prominently rather than as an aside.
 verified, that these origins verify nothing at all, or that listed operators
 are treated this way. It is a statement about unlisted signers: for them the
 signature is not evaluated, because it cannot be.
+
+---
+
+## E11 — draft-01 conformance of the signed arm. Reading fixed before the data.
+
+Drafted 3 December 2026, before any E11 request has been sent. Authors to
+confirm and date on registration.
+
+**Why.** Every signed request in E1–E10 sent `Signature-Agent` as a bare string
+and did not cover it. draft-ietf-webbotauth-httpsig-protocol-01 (29 October
+2026, s5.2.1) requires a Dictionary member keyed by the signature label and
+covered as `"signature-agent";key=<label>`. E1's arm B was a valid RFC 9421
+signature but not a conformant Web Bot Auth request.
+
+**Design.** The 298 E1 blockers, four arms per origin in randomised order:
+A unsigned; B E1's request byte for byte; C bare string, covered; D draft-01
+Dictionary, covered with `;key=`. Our own key and identity only.
+
+**Committed readings,** primary comparison B → D by exact McNemar:
+
+*Fewer than 10 discordant pairs.* Uninformative, not a null (§7 defect 8).
+Report the rates and the count.
+
+*D blocked about as often as B, or more.* Conformance does not change the
+outcome; E1–E10 stand as written.
+
+*D blocked significantly less than B (≥ 10 discordant, p < 0.05).*
+Conformance matters. E1's headline is restated as concerning a non-conformant
+signature, reported prominently, and E7's reading re-examined. B → C and C → D
+then separate coverage from header format.

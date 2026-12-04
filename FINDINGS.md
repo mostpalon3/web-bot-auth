@@ -546,7 +546,7 @@ OpenSSL, a different TLS fingerprint, different HTTP client behaviour.
 
 ## Client fingerprint is ruled out
 
-The paired effect is +3.97pp on Windows and +3.74pp on Linux —
+The paired effect is +3.98pp on Windows and +3.74pp on Linux —
 indistinguishable across two client stacks presenting different TLS
 fingerprints to the same origins. The blocking is not a reaction to how our
 client negotiates TLS. It is a reaction to the signature.
@@ -559,7 +559,7 @@ an independently significant result rather than a consistency argument.
 The unsigned baseline fell from 15.91% to 12.55% between the two runs, two days
 apart, with no measurement traffic in between. Source reputation recovered.
 
-**The paired difference did not move** (+3.97 → +3.74).
+**The paired difference did not move** (+3.98 → +3.74).
 
 This is the same methodological point the within-run drift analysis made,
 arriving by the opposite mechanism: once as reputation *degraded* during a run,
@@ -1666,7 +1666,7 @@ single-vantage limitation is closed.
 
 **Not licensed — the magnitude is not comparable to the headline.** The
 +73.74 pp here is measured on a population *selected for blocking*, where arm B
-is near ceiling by construction. The laptop's +3.97 pp was across 10,000
+is near ceiling by construction. The laptop's +3.98 pp was across 10,000
 unselected origins, of which only ~4% react at all. **These two numbers must
 never be placed side by side as though they measured the same quantity.** What
 replicates is the direction, the one-sidedness (c=0) and the significance, on

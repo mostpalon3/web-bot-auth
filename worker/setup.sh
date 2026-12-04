@@ -48,16 +48,26 @@ echo "token stored as a Worker secret (kept locally in worker/.hits_token)"
 
 echo
 echo "== 4/5  deploy"
-$W deploy
+DEPLOY_OUT=$($W deploy 2>&1)
+echo "$DEPLOY_OUT"
 
 echo
 echo "== 5/5  verify"
-BASE="https://wba-probe.$($W whoami 2>/dev/null | grep -oE '[a-z0-9-]+\.workers\.dev' | head -1 | sed 's/\.workers\.dev//').workers.dev"
+# The workers.dev URL belongs to whoever runs this, so read it from the deploy
+# output rather than hard-coding one account's subdomain. WORKER_URL overrides.
+BASE="${WORKER_URL:-$(echo "$DEPLOY_OUT" | grep -oE 'https://[a-z0-9.-]+\.workers\.dev' | head -1)}"
+if [ -z "$BASE" ]; then
+    echo "could not read the Worker URL from the deploy output."
+    echo "re-run with WORKER_URL=https://<name>.<subdomain>.workers.dev bash setup.sh"
+    exit 1
+fi
+DIR="$BASE/.well-known/http-message-signatures-directory"
 echo "checking the directory media type and that the key is unchanged..."
-curl -sSI "https://wba-probe.aniksaha4049.workers.dev/.well-known/http-message-signatures-directory" | head -6 || true
+curl -sSI "$DIR" | head -6 || true
 echo
-curl -sS "https://wba-probe.aniksaha4049.workers.dev/.well-known/http-message-signatures-directory"
+curl -sS "$DIR"
 echo
 echo
+echo "Worker URL: $BASE   (pass it to keyfetch.py / agentcover.py as --agent)"
 echo "read the fetch log with:"
-echo "  curl -sS \"https://wba-probe.aniksaha4049.workers.dev/hits?token=\$(cat worker/.hits_token)\""
+echo "  curl -sS \"$BASE/hits?token=\$(cat worker/.hits_token)\""

@@ -40,11 +40,20 @@ cmd_setup() {
 
 cmd_check() {
   step "Validating the instrument (offline)"
-  echo "The harness must reproduce RFC 9421's own published test vector."
-  echo "If it does not, every 'blocked' result would be our bug, not a finding."
+  echo "The harness must reproduce RFC 9421's own published test vector, and the"
+  echo "Web Bot Auth draft-01 vector. If it does not, every 'blocked' result"
+  echo "would be our bug, not a finding."
   rule
   "$PY" tests/test_rfc9421_vectors.py
   "$PY" tests/test_directory.py
+  "$PY" tests/test_wba_profile.py
+  "$PY" validate.py
+}
+
+cmd_ui() {
+  [ -x "$PY" ] || cmd_setup
+  step "Starting the local demo app"
+  "$PY" -m ui.server "$@"
 }
 
 cmd_reproduce() {
@@ -71,19 +80,20 @@ cmd_all() {
 # ─────────────────────────────── live ───────────────────────────────
 
 cmd_measure() {
-  local contact="" info="" experiment="${1:-}" ; shift || true
+  local contact="" info="" agent="${WBA_AGENT_URL:-}" experiment="${1:-}" ; shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
       --contact)  contact="${2:-}"; shift 2 ;;
       --info-url) info="${2:-}";    shift 2 ;;
+      --agent)    agent="${2:-}";   shift 2 ;;
       *) die "unknown option: $1" ;;
     esac
   done
 
-  [ -n "$experiment" ] || die "usage: ./run.sh measure <census|e1|e4|e7> --contact <email> --info-url <https url>"
+  [ -n "$experiment" ] || die "usage: ./run.sh measure <census|e1|e4|e7|e11> --contact <email> --info-url <https url> [--agent <worker url>]"
   case "$experiment" in
-    census|e1|e4|e7) ;;
-    *) die "unknown experiment: $experiment  (census|e1|e4|e7)" ;;
+    census|e1|e4|e7|e11) ;;
+    *) die "unknown experiment: $experiment  (census|e1|e4|e7|e11)" ;;
   esac
   [ -n "$contact" ] || die "--contact is required and must be an address you actually monitor"
   [ -n "$info" ]    || die "--info-url is required and must be a live page describing the study"
@@ -115,7 +125,9 @@ WARNING
     e1)     "$PY" differential.py --limit 1000 "${args[@]}" --i-have-signoff ;;
     e4)     "$PY" keyfetch.py     "${args[@]}" ;;
     e7)     "$PY" decompose.py    "${args[@]}" ;;
-    *) die "unknown experiment: $experiment (census|e1|e4|e7)" ;;
+    e11)    [ -n "$agent" ] || die "e11 needs --agent <your Worker URL> (or WBA_AGENT_URL)"
+            "$PY" agentcover.py   "${args[@]}" --agent "$agent" ;;
+    *) die "unknown experiment: $experiment (census|e1|e4|e7|e11)" ;;
   esac
 }
 
@@ -130,14 +142,16 @@ Web Bot Auth — From Signatures to Enforcement
   ./run.sh check           validate the signer against RFC 9421 test vectors
   ./run.sh reproduce       recompute every published figure from results/
   ./run.sh analyze         per-experiment analysis of the committed data
+  ./run.sh ui              local demo app at http://127.0.0.1:8765 (offline)
   ./run.sh help            this message
 
   ./run.sh measure <experiment> --contact <email> --info-url <https url>
                            LIVE measurement. Sends requests to third-party
                            sites. Requires institutional sign-off.
-                           experiments: census | e1 | e4 | e7
+                           experiments: census | e1 | e4 | e7 | e11
+                           (e11 also needs --agent <your Worker URL>)
 
-Nothing except `measure` touches the network.
+Nothing except `measure` touches the network; `ui` binds to loopback only.
 USAGE
 }
 
@@ -147,6 +161,7 @@ case "${1:-all}" in
   check)      cmd_check ;;
   reproduce)  cmd_reproduce ;;
   analyze)    cmd_analyze ;;
+  ui)         shift; cmd_ui "$@" ;;
   measure)    shift; cmd_measure "$@" ;;
   help|-h|--help) cmd_help ;;
   *) die "unknown command: $1  (try ./run.sh help)" ;;
